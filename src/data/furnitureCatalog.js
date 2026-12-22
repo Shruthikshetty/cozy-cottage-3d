@@ -1,0 +1,19 @@
+export const OUTFITS = [
+  { shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x451a03, skin: 0xf5cfa0, name: 'Casual Blue' },
+  { shirt: 0xec4899, pants: 0x334155, hair: 0x1c1917, skin: 0xf5cfa0, name: 'Berry Chic' },
+  { shirt: 0x10b981, pants: 0x27272a, hair: 0x92400e, skin: 0xe8b48a, name: 'Forest Cozy' },
+  { shirt: 0xf59e0b, pants: 0x1e3a5f, hair: 0x292524, skin: 0xd99b6c, name: 'Sunny Amber' },
+  { shirt: 0x8b5cf6, pants: 0x1f2937, hair: 0x78350f, skin: 0xf5cfa0, name: 'Lavender Lounge' },
+];
+
+export const FURNITURE_CATALOG = [
+  { id: 'bed', name: 'Cozy Bed', actionLabel: 'Sleep (+Energy)', col: 3, row: 2, w: 2, h: 2, interactSpot: { col: 5, row: 3 }, effect: { energy: 24 }, duration: 5.0, statusText: 'Sleeping soundly...', bubble: 'Zzz...' },
+  { id: 'lamp', name: 'Bedside Lamp', actionLabel: 'Toggle Light', col: 5, row: 2, w: 1, h: 1, interactSpot: { col: 5, row: 3 }, isToggle: true, defaultState: true },
+  { id: 'wardrobe', name: 'Wardrobe', actionLabel: 'Change Outfit', col: 8, row: 2, w: 2, h: 1, interactSpot: { col: 8, row: 3 }, isInstant: true },
+  { id: 'bathtub', name: 'Bathtub', actionLabel: 'Bubble Bath (+Hygiene)', col: 15, row: 2, w: 2, h: 1, interactSpot: { col: 15, row: 3 }, effect: { hygiene: 28, energy: 5 }, duration: 4.5, statusText: 'Soaking in bubbles...', bubble: 'Relaxing!' },
+  { id: 'tv', name: 'Living Room TV', actionLabel: 'Watch Show (+Fun)', col: 3, row: 7, w: 2, h: 1, interactSpot: { col: 4, row: 8 }, effect: { fun: 20 }, duration: 4.2, statusText: 'Watching TV...', bubble: 'Great show!' },
+  { id: 'sofa', name: 'Comfy Sofa', actionLabel: 'Lounge (+Energy, +Fun)', col: 3, row: 9, w: 3, h: 1, interactSpot: { col: 4, row: 8 }, effect: { energy: 12, fun: 12 }, duration: 4.0, statusText: 'Relaxing on sofa...', bubble: 'Cozy!' },
+  { id: 'fridge', name: 'Fridge', actionLabel: 'Grab Snack (+Hunger)', col: 12, row: 7, w: 1, h: 1, interactSpot: { col: 12, row: 8 }, effect: { hunger: 18 }, duration: 2.8, statusText: 'Snacking...', bubble: 'Tasty!' },
+  { id: 'stove', name: 'Kitchen Stove', actionLabel: 'Cook Meal (+Hunger)', col: 13, row: 7, w: 2, h: 1, interactSpot: { col: 13, row: 8 }, effect: { hunger: 30, fun: 4 }, duration: 4.4, statusText: 'Cooking meal...', bubble: 'Delicious!' },
+  { id: 'bench', name: 'Garden Bench', actionLabel: 'Enjoy Nature (+Fun)', col: 4, row: 13, w: 2, h: 1, interactSpot: { col: 4, row: 12 }, effect: { fun: 16, energy: 8 }, duration: 3.8, statusText: 'Enjoying fresh air...', bubble: 'Lovely day!' },
+];
