@@ -1,14 +1,40 @@
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { COLS, ROWS, HALF_C, HALF_R, tileToWorld, worldToTile, createHouseGrid, TREE_SPOTS } from '../data/houseLayout.js';
-import { FURNITURE_CATALOG, OUTFITS } from '../data/furnitureCatalog.js';
-import { findPath, canStandAt } from '../game/pathfinding.js';
-import { playTone } from '../game/audio.js';
-import { useGameStore } from '../store/useGameStore.js';
-import { buildFurnitureMesh, buildTreeMesh, buildCharacterMesh, createFloorTexture } from './builders.js';
+import {
+  COLS,
+  ROWS,
+  HALF_C,
+  HALF_R,
+  tileToWorld,
+  worldToTile,
+  createHouseGrid,
+  TREE_SPOTS,
+  type WorldPoint,
+} from '../data/houseLayout.ts';
+import { FURNITURE_CATALOG, OUTFITS, type FurnitureItem } from '../data/furnitureCatalog.ts';
+import { findPath, canStandAt } from '../game/pathfinding.ts';
+import { playTone } from '../game/audio.ts';
+import { useGameStore, type Needs } from '../store/useGameStore.ts';
+import {
+  buildFurnitureMesh,
+  buildTreeMesh,
+  buildCharacterMesh,
+  createFloorTexture,
+  type LampUserData,
+} from './builders.ts';
+
+interface SimState {
+  x: number;
+  z: number;
+  rotY: number;
+  path: WorldPoint[];
+  targetObj: FurnitureItem | null;
+  action: { obj: FurnitureItem; t: number } | null;
+  walkPhase: number;
+}
 
 export default function CottageScene() {
-  const mountRef = useRef(null);
+  const mountRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = mountRef.current;
@@ -45,7 +71,6 @@ export default function CottageScene() {
     sun.shadow.bias = -0.0005;
     scene.add(hemi, sun);
 
-    // Surrounding grass apron
     const apron = new THREE.Mesh(
       new THREE.PlaneGeometry(80, 80),
       new THREE.MeshStandardMaterial({ color: 0x76b87b, roughness: 0.95 })
@@ -55,8 +80,7 @@ export default function CottageScene() {
     apron.receiveShadow = true;
     scene.add(apron);
 
-    // Floor textures
-    const floorMats = {
+    const floorMats: Record<number, THREE.MeshStandardMaterial> = {
       1: new THREE.MeshStandardMaterial({ map: createFloorTexture('wood'), roughness: 0.72 }),
       2: new THREE.MeshStandardMaterial({ map: createFloorTexture('kitchen'), roughness: 0.5 }),
       3: new THREE.MeshStandardMaterial({ map: createFloorTexture('bath'), roughness: 0.35 }),
@@ -67,8 +91,7 @@ export default function CottageScene() {
     const wallSideMat = new THREE.MeshStandardMaterial({ color: 0xf4eee1, roughness: 0.82 });
     const wallCapMat = new THREE.MeshStandardMaterial({ color: 0x5c4636, roughness: 0.85 });
 
-    // Floors & cutaway walls with dark caps
-    const clickableFloors = [];
+    const clickableFloors: THREE.Mesh[] = [];
     const floorGeo = new THREE.BoxGeometry(1, 0.08, 1);
 
     for (let r = 0; r < ROWS; r++) {
@@ -89,7 +112,7 @@ export default function CottageScene() {
           cap.receiveShadow = true;
           scene.add(cap);
         } else {
-          const mat = t === 0 ? ((r + c) % 2 === 0 ? grassLight : grassDark) : (floorMats[t] || grassLight);
+          const mat = t === 0 ? ((r + c) % 2 === 0 ? grassLight : grassDark) : (floorMats[t] ?? grassLight);
           const tile = new THREE.Mesh(floorGeo, mat);
           tile.position.set(pos.x, t === 0 ? -0.02 : 0.01, pos.z);
           tile.receiveShadow = true;
@@ -100,7 +123,6 @@ export default function CottageScene() {
       }
     }
 
-    // Cozy area rugs
     const livingRug = new THREE.Mesh(
       new THREE.BoxGeometry(2.6, 0.02, 1.15),
       new THREE.MeshStandardMaterial({ color: 0x4f75a8, roughness: 0.95 })
@@ -117,7 +139,6 @@ export default function CottageScene() {
     bedRug.receiveShadow = true;
     scene.add(bedRug);
 
-    // Decorative front mailbox & yard flowers
     const mailbox = new THREE.Group();
     const mbPost = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.65, 0.1), new THREE.MeshStandardMaterial({ color: 0x7c4a26 }));
     mbPost.position.y = 0.32;
@@ -131,8 +152,7 @@ export default function CottageScene() {
     mailbox.position.set(-2.6, 0.02, 5.9);
     scene.add(mailbox);
 
-    // Decorative flower bushes
-    for (const [fx, fz, col] of [[-7.2, 4.1, 0xf472b6], [-6.6, 5.3, 0xfacc15], [7.8, 4.2, 0xf472b6]]) {
+    for (const [fx, fz, col] of [[-7.2, 4.1, 0xf472b6], [-6.6, 5.3, 0xfacc15], [7.8, 4.2, 0xf472b6]] as const) {
       const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22, 0), new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.9 }));
       bush.position.set(fx, 0.18, fz);
       bush.castShadow = true;
@@ -141,20 +161,18 @@ export default function CottageScene() {
       scene.add(bush, flower);
     }
 
-    // Detailed Furniture from catalog
-    const clickableFurn = [];
+    const clickableFurn: THREE.Mesh[] = [];
     let lampOn = true;
-    let lampGroup = null;
+    let lampGroup: THREE.Group | null = null;
     for (const obj of FURNITURE_CATALOG) {
       const cx = (obj.col + obj.w / 2) - HALF_C;
       const cz = (obj.row + obj.h / 2) - HALF_R;
       const furnGroup = buildFurnitureMesh(obj);
       furnGroup.position.set(cx, 0.05, cz);
-      furnGroup.userData = { obj };
+      furnGroup.userData = { ...furnGroup.userData, obj };
       if (obj.id === 'lamp') lampGroup = furnGroup;
       scene.add(furnGroup);
 
-      // Invisible hitbox for reliable raycasting
       const hitBox = new THREE.Mesh(
         new THREE.BoxGeometry(obj.w * 0.94, 1.35, obj.h * 0.94),
         new THREE.MeshBasicMaterial({ visible: false })
@@ -165,16 +183,13 @@ export default function CottageScene() {
       clickableFurn.push(hitBox);
     }
 
-    // Trees with trunks & multi-puff canopies
-    for (let i = 0; i < TREE_SPOTS.length; i++) {
-      const t = TREE_SPOTS[i];
+    TREE_SPOTS.forEach((t, i) => {
       const p = tileToWorld(t.col, t.row);
       const tree = buildTreeMesh(0.92 + (i % 3) * 0.12);
       tree.position.set(p.x, 0.02, p.z);
       scene.add(tree);
-    }
+    });
 
-    // Target click marker
     const marker = new THREE.Mesh(
       new THREE.RingGeometry(0.18, 0.32, 24),
       new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0 })
@@ -184,42 +199,37 @@ export default function CottageScene() {
     scene.add(marker);
     let markerAlpha = 0;
 
-    // Controllable 3D Character + Plumbob
     const { group: simGroup, parts } = buildCharacterMesh(OUTFITS[0]);
     scene.add(simGroup);
 
     const spawn = tileToWorld(8, 8);
-    const sim = { x: spawn.x, z: spawn.z, rotY: 0, path: [], targetObj: null, action: null, walkPhase: 0 };
+    const sim: SimState = { x: spawn.x, z: spawn.z, rotY: 0, path: [], targetObj: null, action: null, walkPhase: 0 };
     const keys = { up: false, down: false, left: false, right: false };
     const camState = { angle: Math.PI * 0.25, dist: 15.2, lookX: spawn.x, lookZ: spawn.z };
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
-    const updatePointer = (e) => {
+    const updatePointer = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     };
 
-    const onPointerMove = (e) => {
+    const onPointerMove = (e: PointerEvent) => {
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
       const fHits = raycaster.intersectObjects(clickableFurn);
-      if (fHits.length > 0) {
-        renderer.domElement.style.cursor = 'pointer';
-        return;
-      }
-      renderer.domElement.style.cursor = 'default';
+      renderer.domElement.style.cursor = fHits.length > 0 ? 'pointer' : 'default';
     };
 
-    const onPointerDown = (e) => {
+    const onPointerDown = (e: PointerEvent) => {
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
 
       const fHits = raycaster.intersectObjects(clickableFurn);
       if (fHits.length > 0) {
-        const obj = fHits[0].object.userData.obj;
+        const obj = fHits[0].object.userData.obj as FurnitureItem;
         const cur = worldToTile(sim.x, sim.z);
         sim.path = findPath(blocked, cur.c, cur.r, obj.interactSpot.col, obj.interactSpot.row);
         sim.targetObj = obj;
@@ -232,7 +242,7 @@ export default function CottageScene() {
 
       const flHits = raycaster.intersectObjects(clickableFloors);
       if (flHits.length > 0) {
-        const { col, row } = flHits[0].object.userData;
+        const { col, row } = flHits[0].object.userData as { col: number; row: number };
         const cur = worldToTile(sim.x, sim.z);
         sim.path = findPath(blocked, cur.c, cur.r, col, row);
         sim.targetObj = null;
@@ -244,7 +254,7 @@ export default function CottageScene() {
       }
     };
 
-    const onKey = (down) => (e) => {
+    const onKey = (down: boolean) => (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
       if (k === 'w' || k === 'arrowup') keys.up = down;
       if (k === 's' || k === 'arrowdown') keys.down = down;
@@ -262,7 +272,8 @@ export default function CottageScene() {
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
-    const kd = onKey(true), ku = onKey(false);
+    const kd = onKey(true);
+    const ku = onKey(false);
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
     window.addEventListener('resize', onResize);
@@ -270,8 +281,11 @@ export default function CottageScene() {
     ro.observe(el);
     onResize();
 
-    let last = performance.now(), hudTimer = 0, rafId = 0;
-    const animate = (now) => {
+    let last = performance.now();
+    let hudTimer = 0;
+    let rafId = 0;
+
+    const animate = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       const store = useGameStore.getState();
@@ -288,26 +302,40 @@ export default function CottageScene() {
 
       if ((ix || iz) && store.speed > 0) {
         moving = true;
-        sim.path = []; sim.targetObj = null; sim.action = null;
-        const len = Math.hypot(ix, iz); ix /= len; iz /= len;
-        const cosA = Math.cos(camState.angle), sinA = Math.sin(camState.angle);
-        const wx = ix * cosA + iz * sinA, wz = -ix * sinA + iz * cosA;
+        sim.path = [];
+        sim.targetObj = null;
+        sim.action = null;
+        const len = Math.hypot(ix, iz);
+        ix /= len;
+        iz /= len;
+        const cosA = Math.cos(camState.angle);
+        const sinA = Math.sin(camState.angle);
+        const wx = ix * cosA + iz * sinA;
+        const wz = -ix * sinA + iz * cosA;
         if (canStandAt(blocked, sim.x + wx * speed * dt, sim.z)) sim.x += wx * speed * dt;
         if (canStandAt(blocked, sim.x, sim.z + wz * speed * dt)) sim.z += wz * speed * dt;
         sim.rotY = Math.atan2(wx, wz);
       } else if (sim.path.length > 0 && store.speed > 0) {
         moving = true;
         const tgt = sim.path[0];
-        const dx = tgt.x - sim.x, dz = tgt.z - sim.z, dist = Math.hypot(dx, dz);
+        const dx = tgt.x - sim.x;
+        const dz = tgt.z - sim.z;
+        const dist = Math.hypot(dx, dz);
         if (dist <= speed * dt) {
-          sim.x = tgt.x; sim.z = tgt.z; sim.path.shift();
+          sim.x = tgt.x;
+          sim.z = tgt.z;
+          sim.path.shift();
           if (sim.path.length === 0 && sim.targetObj) {
-            if (sim.targetObj.id === 'wardrobe') store.cycleOutfit();
-            else if (sim.targetObj.id === 'lamp' && lampGroup) {
+            if (sim.targetObj.id === 'wardrobe') {
+              store.cycleOutfit();
+            } else if (sim.targetObj.id === 'lamp' && lampGroup) {
               lampOn = !lampOn;
-              lampGroup.userData.lampLight.intensity = lampOn ? 1.1 : 0;
-              lampGroup.userData.lampShade.emissiveIntensity = lampOn ? 0.75 : 0.05;
-            } else if (sim.targetObj.duration) sim.action = { obj: sim.targetObj, t: 0 };
+              const ld = lampGroup.userData as LampUserData;
+              if (ld.lampLight) ld.lampLight.intensity = lampOn ? 1.2 : 0;
+              if (ld.lampShade) ld.lampShade.emissiveIntensity = lampOn ? 0.75 : 0.05;
+            } else if (sim.targetObj.duration) {
+              sim.action = { obj: sim.targetObj, t: 0 };
+            }
             sim.targetObj = null;
           }
         } else {
@@ -317,7 +345,6 @@ export default function CottageScene() {
         }
       }
 
-      // Walk & idle bobbing animation
       if (moving) {
         sim.walkPhase += dt * 11;
         const swing = Math.sin(sim.walkPhase) * 0.52;
@@ -339,7 +366,7 @@ export default function CottageScene() {
 
       if (markerAlpha > 0) {
         markerAlpha = Math.max(0, markerAlpha - dt * 1.4);
-        marker.material.opacity = markerAlpha;
+        (marker.material as THREE.MeshBasicMaterial).opacity = markerAlpha;
       }
 
       const targetYaw = Math.PI * 0.25 + store.cameraYawDelta;
@@ -359,13 +386,21 @@ export default function CottageScene() {
         hudTimer = 0;
         let nextTime = store.timeMinutes + sDt * 8;
         let nextDay = store.day;
-        if (nextTime >= 1440) { nextTime -= 1440; nextDay += 1; }
-        const needs = { ...store.needs };
-        for (const k of Object.keys(needs)) needs[k] = Math.max(0, needs[k] - sDt * 0.45);
-        if (sim.action) {
+        if (nextTime >= 1440) {
+          nextTime -= 1440;
+          nextDay += 1;
+        }
+        const needs: Needs = { ...store.needs };
+        for (const k of Object.keys(needs) as Array<keyof Needs>) {
+          needs[k] = Math.max(0, needs[k] - sDt * 0.45);
+        }
+        if (sim.action && sim.action.obj.duration) {
           sim.action.t += sDt;
-          for (const [k, v] of Object.entries(sim.action.obj.effect || {})) {
-            needs[k] = Math.min(100, needs[k] + (v / sim.action.obj.duration) * sDt);
+          const effect = sim.action.obj.effect;
+          if (effect) {
+            for (const [k, v] of Object.entries(effect) as Array<[keyof Needs, number]>) {
+              needs[k] = Math.min(100, needs[k] + (v / sim.action.obj.duration) * sDt);
+            }
           }
           if (sim.action.t >= sim.action.obj.duration) sim.action = null;
         }
@@ -373,7 +408,7 @@ export default function CottageScene() {
           day: nextDay,
           timeMinutes: nextTime,
           needs,
-          statusText: sim.action ? sim.action.obj.statusText : 'Click floor/furniture or use WASD',
+          statusText: sim.action?.obj.statusText ?? 'Click floor/furniture or use WASD',
         });
       }
 

@@ -1,7 +1,6 @@
-import React from 'react';
-import TopBar from './ui/TopBar.jsx';
-import CottageScene from './scene/CottageScene.jsx';
-import NeedsHud from './ui/NeedsHud.jsx';
+import TopBar from './ui/TopBar.tsx';
+import CottageScene from './scene/CottageScene.tsx';
+import NeedsHud from './ui/NeedsHud.tsx';
 
 export default function App() {
   return (

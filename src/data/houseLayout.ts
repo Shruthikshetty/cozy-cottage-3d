@@ -1,19 +1,43 @@
+import type { FurnitureItem, GridPoint } from './furnitureCatalog.ts';
+
 export const COLS = 20;
 export const ROWS = 16;
 export const HALF_C = COLS / 2;
 export const HALF_R = ROWS / 2;
 
-export const tileToWorld = (c, r) => ({ x: c - HALF_C + 0.5, z: r - HALF_R + 0.5 });
-export const worldToTile = (x, z) => ({ c: Math.floor(x + HALF_C), r: Math.floor(z + HALF_R) });
+export interface WorldPoint {
+  x: number;
+  z: number;
+}
 
-export const TREE_SPOTS = [
+export interface TileCoord {
+  c: number;
+  r: number;
+}
+
+export const tileToWorld = (c: number, r: number): WorldPoint => ({
+  x: c - HALF_C + 0.5,
+  z: r - HALF_R + 0.5,
+});
+
+export const worldToTile = (x: number, z: number): TileCoord => ({
+  c: Math.floor(x + HALF_C),
+  r: Math.floor(z + HALF_R),
+});
+
+export const TREE_SPOTS: GridPoint[] = [
   { col: 0, row: 1 }, { col: 0, row: 7 }, { col: 1, row: 13 },
   { col: 19, row: 2 }, { col: 19, row: 9 }, { col: 18, row: 14 },
 ];
 
-export function createHouseGrid(furnitureCatalog) {
-  const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
-  const blocked = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+export interface HouseGrid {
+  grid: number[][];
+  blocked: boolean[][];
+}
+
+export function createHouseGrid(furnitureCatalog: FurnitureItem[]): HouseGrid {
+  const grid = Array.from({ length: ROWS }, () => Array<number>(COLS).fill(0));
+  const blocked = Array.from({ length: ROWS }, () => Array<boolean>(COLS).fill(false));
 
   for (let r = 2; r <= 10; r++) {
     for (let c = 3; c <= 16; c++) {

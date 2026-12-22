@@ -1,4 +1,42 @@
-export const OUTFITS = [
+export interface Outfit {
+  shirt: number;
+  pants: number;
+  hair: number;
+  skin: number;
+  name: string;
+}
+
+export interface GridPoint {
+  col: number;
+  row: number;
+}
+
+export interface NeedsEffect {
+  energy?: number;
+  hunger?: number;
+  fun?: number;
+  hygiene?: number;
+}
+
+export interface FurnitureItem {
+  id: string;
+  name: string;
+  actionLabel: string;
+  col: number;
+  row: number;
+  w: number;
+  h: number;
+  interactSpot: GridPoint;
+  effect?: NeedsEffect;
+  duration?: number;
+  statusText?: string;
+  bubble?: string;
+  isToggle?: boolean;
+  defaultState?: boolean;
+  isInstant?: boolean;
+}
+
+export const OUTFITS: Outfit[] = [
   { shirt: 0x3b82f6, pants: 0x1e293b, hair: 0x451a03, skin: 0xf5cfa0, name: 'Casual Blue' },
   { shirt: 0xec4899, pants: 0x334155, hair: 0x1c1917, skin: 0xf5cfa0, name: 'Berry Chic' },
   { shirt: 0x10b981, pants: 0x27272a, hair: 0x92400e, skin: 0xe8b48a, name: 'Forest Cozy' },
@@ -6,7 +44,7 @@ export const OUTFITS = [
   { shirt: 0x8b5cf6, pants: 0x1f2937, hair: 0x78350f, skin: 0xf5cfa0, name: 'Lavender Lounge' },
 ];
 
-export const FURNITURE_CATALOG = [
+export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'bed', name: 'Cozy Bed', actionLabel: 'Sleep (+Energy)', col: 3, row: 2, w: 2, h: 2, interactSpot: { col: 5, row: 3 }, effect: { energy: 24 }, duration: 5.0, statusText: 'Sleeping soundly...', bubble: 'Zzz...' },
   { id: 'lamp', name: 'Bedside Lamp', actionLabel: 'Toggle Light', col: 5, row: 2, w: 1, h: 1, interactSpot: { col: 5, row: 3 }, isToggle: true, defaultState: true },
   { id: 'wardrobe', name: 'Wardrobe', actionLabel: 'Change Outfit', col: 8, row: 2, w: 2, h: 1, interactSpot: { col: 8, row: 3 }, isInstant: true },

@@ -1,13 +1,21 @@
-let audioCtx = null;
+let audioCtx: AudioContext | null = null;
 
-export function playTone(freq, dur, muted, type = 'sine', vol = 0.05) {
+export function playTone(
+  freq: number,
+  dur: number,
+  muted: boolean,
+  type: OscillatorType = 'sine',
+  vol = 0.05
+): void {
   if (muted) return;
   if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
+    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (AC) audioCtx = new AC();
   }
   if (!audioCtx) return;
-  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (audioCtx.state === 'suspended') {
+    void audioCtx.resume().catch(() => {});
+  }
   const t = audioCtx.currentTime;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();

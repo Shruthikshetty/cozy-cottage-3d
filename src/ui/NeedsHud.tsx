@@ -1,8 +1,14 @@
-import React from 'react';
-import { useGameStore } from '../store/useGameStore.js';
-import { OUTFITS } from '../data/furnitureCatalog.js';
+import { useGameStore, type Needs } from '../store/useGameStore.ts';
+import { OUTFITS } from '../data/furnitureCatalog.ts';
 
-const colorFor = (v) => (v >= 55 ? '#34d399' : v >= 28 ? '#fbbf24' : '#f43f5e');
+const colorFor = (v: number): string => (v >= 55 ? '#34d399' : v >= 28 ? '#fbbf24' : '#f43f5e');
+
+const NEED_ICONS: Record<keyof Needs, string> = {
+  energy: '⚡',
+  hunger: '🍽',
+  fun: '🎮',
+  hygiene: '🫧',
+};
 
 export default function NeedsHud() {
   const { needs, statusText, outfitIdx, cycleOutfit } = useGameStore();
@@ -16,7 +22,7 @@ export default function NeedsHud() {
           <button
             onClick={cycleOutfit}
             className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-emerald-400/50 text-xs font-semibold"
-            title="Switch outfit"
+            title={`Switch outfit (${OUTFITS[outfitIdx].name})`}
           >
             Alex ({OUTFITS[outfitIdx].name})
           </button>
@@ -26,14 +32,17 @@ export default function NeedsHud() {
           </div>
         </div>
         <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:min-w-[420px]">
-          {Object.entries(needs).map(([key, val]) => (
+          {(Object.entries(needs) as Array<[keyof Needs, number]>).map(([key, val]) => (
             <div key={key} className="bg-slate-800 rounded-xl px-2.5 py-1.5 border border-slate-700">
               <div className="flex justify-between text-[11px] capitalize mb-1">
-                <span>{key}</span>
+                <span>{NEED_ICONS[key]} {key}</span>
                 <span className="tabular-nums text-slate-400">{Math.round(val)}%</span>
               </div>
               <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                <div className="h-full rounded-full transition-all" style={{ width: `${Math.round(val)}%`, backgroundColor: colorFor(val) }} />
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${Math.round(val)}%`, backgroundColor: colorFor(val) }}
+                />
               </div>
             </div>
           ))}

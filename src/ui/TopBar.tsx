@@ -1,5 +1,6 @@
-import React from 'react';
-import { useGameStore } from '../store/useGameStore.js';
+import { useGameStore } from '../store/useGameStore.ts';
+
+const SPEEDS = [0, 1, 2] as const;
 
 export default function TopBar() {
   const { day, timeMinutes, speed, muted, setSpeed, toggleMute, rotateCamera } = useGameStore();
@@ -17,7 +18,7 @@ export default function TopBar() {
           Day {day} · {h12}:{String(m).padStart(2, '0')} {ampm}
         </span>
         <div className="flex bg-slate-800 rounded-full p-0.5 border border-slate-700">
-          {[0, 1, 2].map((s) => (
+          {SPEEDS.map((s) => (
             <button
               key={s}
               onClick={() => setSpeed(s)}
