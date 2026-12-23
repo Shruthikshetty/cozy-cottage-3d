@@ -54,7 +54,7 @@ export function buildMemoryBlock(characterId: string, query: string) {
   const recent = getRecentMessages(characterId, RECENT_MESSAGES_FOR_PROMPT);
   return {
     char,
-    ...formatMemoryContext(rag, recent),
+    ...formatMemoryContext(rag, recent, char.name),
   };
 }
 

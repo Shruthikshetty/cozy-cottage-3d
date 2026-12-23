@@ -15,3 +15,9 @@ export {
   getMemorySnapshot,
   searchLongTermMemories,
 } from './memoryRepo.ts';
+export {
+  getAllRelationships,
+  getOrCreateRelationship,
+  getRelationshipsForCharacter,
+  updateRelationship,
+} from './relationshipsRepo.ts';

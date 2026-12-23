@@ -1,6 +1,17 @@
 import { create } from 'zustand';
-import { DEFAULT_DAY, DEFAULT_TIME_MINUTES, type SimSpeed } from '../../shared/constants.ts';
-import type { ActionId, CharacterId, Needs } from '../../shared/domain.ts';
+import {
+  DEFAULT_AFFINITY,
+  DEFAULT_DAY,
+  DEFAULT_RELATIONSHIP_LABEL,
+  DEFAULT_TIME_MINUTES,
+  type SimSpeed,
+} from '../../shared/constants.ts';
+import type {
+  ActionId,
+  CharacterId,
+  Needs,
+  RelationshipState,
+} from '../../shared/domain.ts';
 import { CHARACTER_LIST, CHARACTER_REGISTRY } from '../../shared/characters.ts';
 import { MAX_LOG_ENTRIES, type LogKind } from '../constants/index.ts';
 import { OUTFITS_BY_VARIANT } from '../data/furnitureCatalog.ts';
@@ -41,12 +52,14 @@ export interface GameState {
 
   activeCharacterId: CharacterId;
   characters: Record<CharacterId, CharacterHudState>;
+  relationships: RelationshipState[];
 
   setSpeed: (speed: SimSpeed) => void;
   toggleMute: () => void;
   toggleAi: () => void;
   toggleLogs: () => void;
   setActiveCharacter: (id: CharacterId) => void;
+  setRelationships: (relationships: RelationshipState[]) => void;
   addLog: (entry: Omit<LogEntry, 'id' | 'time'>) => void;
   clearLogs: () => void;
   setThought: (text: string | null, characterId?: CharacterId) => void;
@@ -92,12 +105,35 @@ export const useGameStore = create<GameState>((set, get) => ({
 
   activeCharacterId: CHARACTER_LIST[0].id,
   characters: createInitialCharacters(),
+  relationships: [
+    {
+      fromId: 'alex',
+      toId: 'maya',
+      affinity: DEFAULT_AFFINITY,
+      label: DEFAULT_RELATIONSHIP_LABEL,
+      feeling: '',
+      conversationsCount: 0,
+      lastSummary: '',
+      updatedAt: '',
+    },
+    {
+      fromId: 'maya',
+      toId: 'alex',
+      affinity: DEFAULT_AFFINITY,
+      label: DEFAULT_RELATIONSHIP_LABEL,
+      feeling: '',
+      conversationsCount: 0,
+      lastSummary: '',
+      updatedAt: '',
+    },
+  ],
 
   setSpeed: (speed) => set({ speed }),
   toggleMute: () => set((s) => ({ muted: !s.muted })),
   toggleAi: () => set((s) => ({ aiEnabled: !s.aiEnabled })),
   toggleLogs: () => set((s) => ({ logsOpen: !s.logsOpen })),
   setActiveCharacter: (activeCharacterId) => set({ activeCharacterId }),
+  setRelationships: (relationships) => set({ relationships }),
   addLog: (entry) =>
     set((s) => {
       const now = new Date();

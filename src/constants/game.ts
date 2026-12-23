@@ -13,11 +13,13 @@ export const AI_INTERRUPT_COOLDOWN_SEC = 6;
 export const AI_RESUME_ALEX_COOLDOWN_SEC = 0.1;
 export const AI_RESUME_MAYA_COOLDOWN_SEC = 2.0;
 
-export const SOCIAL_COOLDOWN_INIT_SEC = 5.0;
-export const SOCIAL_COOLDOWN_REPEAT_SEC = 18.0;
-export const SOCIAL_INTERACT_DIST = 2.25;
-export const SOCIAL_WAVE_DURATION_SEC = 2.4;
-export const SOCIAL_FUN_BONUS = 8;
+export const SOCIAL_COOLDOWN_INIT_SEC = 4.0;
+export const SOCIAL_COOLDOWN_REPEAT_SEC = 22.0;
+export const SOCIAL_INTERACT_DIST = 3.2;
+export const SOCIAL_GATHER_TIMEOUT_SEC = 10.0;
+export const SOCIAL_WAVE_DURATION_SEC = 2.6;
+export const SOCIAL_LINE_DISPLAY_SEC = 3.2;
+export const SOCIAL_FUN_BONUS = 10;
 
 export const SOCIAL_GREETINGS: ReadonlyArray<readonly [string, string]> = [
   ['Hey Maya! Nice day in the cottage.', 'Hey Alex! So cozy in here!'],

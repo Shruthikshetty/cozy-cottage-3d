@@ -39,3 +39,12 @@ export const eventBodySchema = z.object({
   characterId: z.string().trim().min(1).optional().default('alex'),
   content: z.string().trim().min(1, 'content is required'),
 });
+
+export const converseBodySchema = z.object({
+  speakerId: z.enum(['alex', 'maya']).optional().default('alex'),
+  listenerId: z.enum(['alex', 'maya']).optional().default('maya'),
+  day: z.coerce.number().finite().optional().default(DEFAULT_DAY),
+  timeMinutes: z.coerce.number().finite().optional().default(DEFAULT_TIME_MINUTES),
+  speakerNeeds: needsSchema,
+  listenerNeeds: needsSchema,
+});

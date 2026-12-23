@@ -90,6 +90,52 @@ export interface ChatResponse {
   compressed?: boolean;
 }
 
+export interface RelationshipState {
+  fromId: CharacterId;
+  toId: CharacterId;
+  /** Sentiment/affinity from -100 (intense dislike/hate) through 0 (neutral) to +100 (deep affection/love/besties). */
+  affinity: number;
+  /** Dynamic AI-chosen label, e.g. 'Besties', 'Rivals', 'Annoyed', 'Fond', 'Crush', 'Distrustful', 'Cold'. */
+  label: string;
+  /** Short first-person summary of how `fromId` currently feels about `toId`. */
+  feeling: string;
+  conversationsCount: number;
+  lastSummary: string;
+  updatedAt: string;
+}
+
+export interface ResidentChatLine {
+  speakerId: CharacterId;
+  line: string;
+  source: 'ai' | 'fallback';
+  model?: string;
+}
+
+export interface ResidentConversationRequest {
+  speakerId: CharacterId;
+  listenerId: CharacterId;
+  day: number;
+  timeMinutes: number;
+  speakerNeeds: Needs;
+  listenerNeeds: Needs;
+}
+
+export interface ResidentConversationResponse {
+  lines: ResidentChatLine[];
+  relationships: RelationshipState[];
+  deltas: Array<{
+    fromId: CharacterId;
+    toId: CharacterId;
+    affinityDelta: number;
+    label: string;
+    feeling: string;
+  }>;
+  summary: string;
+  endedReason: 'hard_cap' | 'need_break' | 'resident_ended';
+  endedDetail?: string;
+  source: 'ai' | 'fallback';
+}
+
 export interface MemorySnapshot {
   dbPath?: string;
   historyThreshold?: number;
@@ -97,6 +143,7 @@ export interface MemorySnapshot {
   provider?: string;
   model?: string;
   aiEnabled?: boolean;
+  relationships?: RelationshipState[];
   character?: {
     id: string;
     name: string;

@@ -2,7 +2,12 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CHARACTER_LIST } from '../../shared/characters.ts';
-import { MINUTES_PER_DAY } from '../../shared/constants.ts';
+import {
+  CONVO_BREAK_ENERGY_THRESHOLD,
+  CONVO_BREAK_HUNGER_THRESHOLD,
+  CONVO_BREAK_HYGIENE_THRESHOLD,
+  MINUTES_PER_DAY,
+} from '../../shared/constants.ts';
 import type { CharacterId, Needs } from '../../shared/domain.ts';
 import {
   AI_IDLE_COOLDOWN_SEC,
@@ -27,15 +32,20 @@ import {
   SOCIAL_COOLDOWN_INIT_SEC,
   SOCIAL_COOLDOWN_REPEAT_SEC,
   SOCIAL_FUN_BONUS,
-  SOCIAL_GREETINGS,
+  SOCIAL_GATHER_TIMEOUT_SEC,
   SOCIAL_INTERACT_DIST,
+  SOCIAL_LINE_DISPLAY_SEC,
   SOCIAL_WAVE_DURATION_SEC,
   SPEED_MULTIPLIER_2X,
   TIME_MINUTES_PER_SIM_SEC,
 } from '../constants/index.ts';
 import { FURNITURE_CATALOG, type FurnitureItem } from '../data/furnitureCatalog.ts';
 import { createHouseGrid, tileToWorld, worldToTile } from '../data/houseLayout.ts';
-import { requestAiDecision } from '../game/aiClient.ts';
+import {
+  fetchMemorySnapshot,
+  requestAiDecision,
+  requestResidentConversation,
+} from '../game/aiClient.ts';
 import { playTone } from '../game/audio.ts';
 import { canStandAt, findPath } from '../game/pathfinding.ts';
 import {
@@ -183,10 +193,25 @@ export default function CottageScene() {
     let last = performance.now();
     let hudTimer = 0;
     let socialCooldown = SOCIAL_COOLDOWN_INIT_SEC;
-    let socialIndex = 0;
+    let socialSpeakerIdx = 0;
+    let socialInFlight = false;
+    let socialGathering = false;
+    let socialGatherTimer = 0;
+    let convoQueue: Array<{ speakerId: CharacterId; line: string }> = [];
+    let convoLineTimer = 0;
     let prevAiEnabled = useGameStore.getState().aiEnabled;
     let prevActiveId = useGameStore.getState().activeCharacterId;
     let rafId = 0;
+
+    void fetchMemorySnapshot('alex')
+      .then((snap) => {
+        if (!disposed && snap.relationships && snap.relationships.length > 0) {
+          useGameStore.getState().setRelationships(snap.relationships);
+        }
+      })
+      .catch(() => {
+        // Server may be offline; default relationships stay in store.
+      });
 
     const animate = (now: number) => {
       const dt = Math.min(MAX_DT_SEC, (now - last) / 1000);
@@ -267,59 +292,186 @@ export default function CottageScene() {
       }
 
       if (store.speed > 0 && residents.alex && residents.maya) {
-        socialCooldown = Math.max(0, socialCooldown - dt);
         const alex = residents.alex;
         const maya = residents.maya;
-        const dist = Math.hypot(alex.x - maya.x, alex.z - maya.z);
-        if (
-          socialCooldown <= 0 &&
-          dist < SOCIAL_INTERACT_DIST &&
-          !alex.action &&
-          !maya.action &&
-          alex.waveTimer <= 0 &&
-          maya.waveTimer <= 0
-        ) {
-          socialCooldown = SOCIAL_COOLDOWN_REPEAT_SEC;
-          alex.path = [];
-          maya.path = [];
-          alex.targetObj = null;
-          maya.targetObj = null;
-          alex.waveTimer = SOCIAL_WAVE_DURATION_SEC;
-          maya.waveTimer = SOCIAL_WAVE_DURATION_SEC;
-          alex.rotY = Math.atan2(maya.x - alex.x, maya.z - alex.z);
-          maya.rotY = Math.atan2(alex.x - maya.x, alex.z - maya.z);
 
-          const [alexLine, mayaLine] = SOCIAL_GREETINGS[socialIndex % SOCIAL_GREETINGS.length];
-          socialIndex += 1;
+        if (convoQueue.length > 0) {
+          convoLineTimer -= dt;
+          if (convoLineTimer <= 0) {
+            const nextLine = convoQueue.shift()!;
+            convoLineTimer = SOCIAL_LINE_DISPLAY_SEC;
+            const speaker = residents[nextLine.speakerId];
+            const listenerId: CharacterId = nextLine.speakerId === 'alex' ? 'maya' : 'alex';
+            const listener = residents[listenerId];
+            speaker.waveTimer = Math.max(speaker.waveTimer, SOCIAL_LINE_DISPLAY_SEC);
+            listener.waveTimer = Math.max(listener.waveTimer, SOCIAL_LINE_DISPLAY_SEC * 0.5);
+            speaker.rotY = Math.atan2(listener.x - speaker.x, listener.z - speaker.z);
+            listener.rotY = Math.atan2(speaker.x - listener.x, speaker.z - listener.z);
+            useGameStore.getState().setThought(nextLine.line, nextLine.speakerId);
+            playTone(nextLine.speakerId === 'alex' ? 620 : 720, 0.06, useGameStore.getState().muted);
+          }
+        } else if (!socialInFlight) {
+          socialCooldown = Math.max(0, socialCooldown - dt);
+          const dist = Math.hypot(alex.x - maya.x, alex.z - maya.z);
+          const alexBusyInBedOrBath =
+            alex.action?.obj.id === 'bed' || alex.action?.obj.id === 'bathtub';
+          const mayaBusyInBedOrBath =
+            maya.action?.obj.id === 'bed' || maya.action?.obj.id === 'bathtub';
 
-          const latest = useGameStore.getState();
-          latest.setThought(alexLine, 'alex');
-          latest.setThought(mayaLine, 'maya');
-          latest.syncCharacterHud('alex', {
-            needs: {
-              ...latest.characters.alex.needs,
-              fun: Math.min(100, latest.characters.alex.needs.fun + SOCIAL_FUN_BONUS),
-            },
-          });
-          latest.syncCharacterHud('maya', {
-            needs: {
-              ...latest.characters.maya.needs,
-              fun: Math.min(100, latest.characters.maya.needs.fun + SOCIAL_FUN_BONUS),
-            },
-          });
-          latest.addLog({
-            kind: 'social',
-            characterId: 'alex',
-            source: 'chat',
-            text: `Alex → Maya: “${alexLine}” (+${SOCIAL_FUN_BONUS} Fun)`,
-          });
-          latest.addLog({
-            kind: 'social',
-            characterId: 'maya',
-            source: 'chat',
-            text: `Maya → Alex: “${mayaLine}” (+${SOCIAL_FUN_BONUS} Fun)`,
-          });
-          playTone(680, 0.08, latest.muted);
+          const alexNeeds = store.characters.alex.needs;
+          const mayaNeeds = store.characters.maya.needs;
+          const hasUrgentNeed =
+            alexNeeds.hunger < CONVO_BREAK_HUNGER_THRESHOLD ||
+            alexNeeds.energy < CONVO_BREAK_ENERGY_THRESHOLD ||
+            alexNeeds.hygiene < CONVO_BREAK_HYGIENE_THRESHOLD ||
+            mayaNeeds.hunger < CONVO_BREAK_HUNGER_THRESHOLD ||
+            mayaNeeds.energy < CONVO_BREAK_ENERGY_THRESHOLD ||
+            mayaNeeds.hygiene < CONVO_BREAK_HYGIENE_THRESHOLD;
+
+          if (
+            socialCooldown <= 0 &&
+            !alexBusyInBedOrBath &&
+            !mayaBusyInBedOrBath &&
+            !hasUrgentNeed
+          ) {
+            if (dist <= SOCIAL_INTERACT_DIST) {
+              socialGathering = false;
+              socialGatherTimer = 0;
+              socialCooldown = SOCIAL_COOLDOWN_REPEAT_SEC;
+              socialInFlight = true;
+
+              alex.path = [];
+              maya.path = [];
+              alex.targetObj = null;
+              maya.targetObj = null;
+              alex.action = null;
+              maya.action = null;
+              alex.waveTimer = SOCIAL_WAVE_DURATION_SEC;
+              maya.waveTimer = SOCIAL_WAVE_DURATION_SEC;
+              alex.aiCooldown = AI_INTERRUPT_COOLDOWN_SEC + 6;
+              maya.aiCooldown = AI_INTERRUPT_COOLDOWN_SEC + 6;
+              alex.rotY = Math.atan2(maya.x - alex.x, maya.z - alex.z);
+              maya.rotY = Math.atan2(alex.x - maya.x, alex.z - maya.z);
+
+              const speakerId: CharacterId = socialSpeakerIdx % 2 === 0 ? 'alex' : 'maya';
+              const listenerId: CharacterId = speakerId === 'alex' ? 'maya' : 'alex';
+              socialSpeakerIdx += 1;
+
+              const latestStart = useGameStore.getState();
+              latestStart.setThought(`Talking to ${residents[listenerId].name}...`, speakerId);
+              latestStart.setThought(`Listening to ${residents[speakerId].name}...`, listenerId);
+              latestStart.addLog({
+                kind: 'social',
+                characterId: speakerId,
+                source: 'live',
+                text: `${residents[speakerId].name} started chatting with ${residents[listenerId].name}…`,
+              });
+
+              void requestResidentConversation({
+                speakerId,
+                listenerId,
+                day: latestStart.day,
+                timeMinutes: latestStart.timeMinutes,
+                speakerNeeds: { ...latestStart.characters[speakerId].needs },
+                listenerNeeds: { ...latestStart.characters[listenerId].needs },
+              })
+                .then((res) => {
+                  if (disposed) return;
+                  const latest = useGameStore.getState();
+                  const rels = Array.isArray(res.relationships) ? res.relationships : [];
+                  const resLines = Array.isArray(res.lines) ? res.lines : [];
+                  const resDeltas = Array.isArray(res.deltas) ? res.deltas : [];
+
+                  if (rels.length > 0) {
+                    latest.setRelationships(rels);
+                  }
+                  latest.syncCharacterHud('alex', {
+                    needs: {
+                      ...latest.characters.alex.needs,
+                      fun: Math.min(100, latest.characters.alex.needs.fun + SOCIAL_FUN_BONUS),
+                    },
+                  });
+                  latest.syncCharacterHud('maya', {
+                    needs: {
+                      ...latest.characters.maya.needs,
+                      fun: Math.min(100, latest.characters.maya.needs.fun + SOCIAL_FUN_BONUS),
+                    },
+                  });
+
+                  for (const lineItem of resLines) {
+                    const otherId: CharacterId = lineItem.speakerId === 'alex' ? 'maya' : 'alex';
+                    latest.addLog({
+                      kind: 'social',
+                      characterId: lineItem.speakerId,
+                      source: lineItem.model ?? lineItem.source,
+                      text: `${residents[lineItem.speakerId].name} → ${residents[otherId].name}: “${lineItem.line}”`,
+                    });
+                  }
+
+                  for (const d of resDeltas) {
+                    const updated = rels.find(
+                      (r) => r.fromId === d.fromId && r.toId === d.toId
+                    );
+                    const deltaStr = d.affinityDelta >= 0 ? `+${d.affinityDelta}` : `${d.affinityDelta}`;
+                    const scoreStr = updated
+                      ? `${updated.affinity >= 0 ? '+' : ''}${updated.affinity}`
+                      : '';
+                    latest.addLog({
+                      kind: 'memory',
+                      characterId: d.fromId,
+                      source: 'dynamic',
+                      text: `${residents[d.fromId].name} → ${residents[d.toId].name}: “${d.label}” (${deltaStr}${scoreStr ? ` → ${scoreStr}` : ''})${d.feeling ? ` · ${d.feeling}` : ''}`,
+                    });
+                  }
+
+                  if (res.endedReason && res.endedReason !== 'hard_cap' && res.endedDetail) {
+                    latest.addLog({
+                      kind: 'memory',
+                      characterId: speakerId,
+                      source: res.endedReason,
+                      text: `Chat ended early: ${res.endedDetail}`,
+                    });
+                  }
+
+                  convoQueue = resLines.map((l) => ({ speakerId: l.speakerId, line: l.line }));
+                  convoLineTimer = 0;
+                  playTone(680, 0.08, latest.muted);
+                })
+                .catch((err) => {
+                  console.warn('[scene] Resident conversation failed:', err);
+                })
+                .finally(() => {
+                  socialInFlight = false;
+                });
+            } else if (!socialGathering) {
+              // Walk the speaker toward the listener so they actually meet up to chat.
+              socialGathering = true;
+              socialGatherTimer = SOCIAL_GATHER_TIMEOUT_SEC;
+              const walker = socialSpeakerIdx % 2 === 0 ? alex : maya;
+              const target = walker === alex ? maya : alex;
+              const fromTile = worldToTile(walker.x, walker.z);
+              const toTile = worldToTile(target.x, target.z);
+              const gatherPath = findPath(blocked, fromTile.c, fromTile.r, toTile.c, toTile.r);
+              if (gatherPath.length > 0) {
+                walker.action = null;
+                walker.targetObj = null;
+                walker.path = gatherPath;
+                walker.aiCooldown = SOCIAL_GATHER_TIMEOUT_SEC + 2;
+                useGameStore
+                  .getState()
+                  .setThought(`Going to chat with ${target.name}...`, walker.id);
+              } else {
+                socialGathering = false;
+                socialCooldown = 6;
+              }
+            } else {
+              socialGatherTimer -= dt;
+              if (socialGatherTimer <= 0) {
+                socialGathering = false;
+                socialCooldown = 8;
+              }
+            }
+          }
         }
       }
 
@@ -350,7 +502,9 @@ export default function CottageScene() {
           !sim.action &&
           !sim.targetObj &&
           sim.waveTimer <= 0 &&
-          !sim.aiInFlight
+          !sim.aiInFlight &&
+          !socialInFlight &&
+          convoQueue.length === 0
         ) {
           sim.aiCooldown -= dt;
           if (sim.aiCooldown <= 0) {

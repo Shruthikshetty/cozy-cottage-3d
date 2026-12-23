@@ -62,6 +62,8 @@ export default function LogsPanel() {
   const logsOpen = useGameStore((s) => s.logsOpen);
   const toggleLogs = useGameStore((s) => s.toggleLogs);
   const logs = useGameStore((s) => s.logs);
+  const relationships = useGameStore((s) => s.relationships);
+  const setRelationships = useGameStore((s) => s.setRelationships);
   const clearLogs = useGameStore((s) => s.clearLogs);
   const [tab, setTab] = useState<'feed' | 'memory'>('feed');
   const [filter, setFilter] = useState<PanelFilter>('both');
@@ -80,7 +82,12 @@ export default function LogsPanel() {
       );
       setSnapshots((prev) => {
         const next = { ...prev };
-        for (const [id, data] of results) next[id] = data;
+        for (const [id, data] of results) {
+          next[id] = data;
+          if (data.relationships && data.relationships.length > 0) {
+            setRelationships(data.relationships);
+          }
+        }
         return next;
       });
     } catch {
@@ -226,6 +233,55 @@ export default function LogsPanel() {
           </p>
         ) : (
           <div className="space-y-3">
+            <div className="bg-slate-800/70 border border-slate-700 rounded-2xl p-2.5 space-y-2">
+              <div className="font-bold text-slate-200">Dynamic Relationships</div>
+              {relationships.map((rel) => {
+                const pct = Math.max(0, Math.min(100, (rel.affinity + 100) / 2));
+                const barClass =
+                  rel.affinity <= -20
+                    ? 'bg-rose-500'
+                    : rel.affinity < 20
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400';
+                const labelClass =
+                  rel.affinity <= -20
+                    ? 'text-rose-300'
+                    : rel.affinity < 20
+                      ? 'text-amber-300'
+                      : 'text-emerald-300';
+                const fromName = rel.fromId === 'alex' ? 'Alex' : 'Maya';
+                const toName = rel.toId === 'alex' ? 'Alex' : 'Maya';
+                return (
+                  <div
+                    key={`${rel.fromId}-${rel.toId}`}
+                    className="bg-slate-900/60 border border-slate-700/70 rounded-xl p-2 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-200">
+                        {fromName} → {toName}
+                      </span>
+                      <span className={`text-[11px] font-semibold tabular-nums ${labelClass}`}>
+                        {rel.label} ({rel.affinity >= 0 ? '+' : ''}
+                        {rel.affinity})
+                      </span>
+                    </div>
+                    <div className="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${barClass}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    {rel.feeling && (
+                      <p className="text-[11px] text-slate-300 leading-relaxed">{rel.feeling}</p>
+                    )}
+                    <div className="text-[10px] text-slate-500">
+                      {rel.conversationsCount} chats
+                      {rel.lastSummary ? ` · ${rel.lastSummary}` : ''}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
             {visibleMemoryIds.map((id) => {
               const snap = snapshots[id];
               return snap ? <MemoryCard key={id} id={id} snapshot={snap} /> : null;

@@ -64,7 +64,41 @@ export function initSchema(): void {
       character_id UNINDEXED,
       memory_id UNINDEXED
     );
+
+    CREATE TABLE IF NOT EXISTS relationships (
+      from_id TEXT NOT NULL,
+      to_id TEXT NOT NULL,
+      affinity INTEGER NOT NULL DEFAULT 25,
+      label TEXT NOT NULL DEFAULT 'Roommates',
+      feeling TEXT NOT NULL DEFAULT '',
+      conversations_count INTEGER NOT NULL DEFAULT 0,
+      last_summary TEXT NOT NULL DEFAULT '',
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (from_id, to_id)
+    );
   `);
+
+  // Migrate legacy symmetric relationships table (char_a/char_b/score) if present.
+  const cols = db
+    .query<{ name: string }, []>('PRAGMA table_info(relationships)')
+    .all()
+    .map((c) => c.name);
+  if (!cols.includes('from_id')) {
+    db.exec(`
+      DROP TABLE IF EXISTS relationships;
+      CREATE TABLE relationships (
+        from_id TEXT NOT NULL,
+        to_id TEXT NOT NULL,
+        affinity INTEGER NOT NULL DEFAULT 25,
+        label TEXT NOT NULL DEFAULT 'Roommates',
+        feeling TEXT NOT NULL DEFAULT '',
+        conversations_count INTEGER NOT NULL DEFAULT 0,
+        last_summary TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (from_id, to_id)
+      );
+    `);
+  }
 }
 
 initSchema();

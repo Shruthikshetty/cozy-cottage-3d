@@ -25,6 +25,7 @@ const colorFor = (v: number): string =>
 export default function NeedsHud() {
   const activeCharacterId = useGameStore((s) => s.activeCharacterId);
   const char = useGameStore((s) => s.characters[s.activeCharacterId]);
+  const relationships = useGameStore((s) => s.relationships);
   const chatBusy = useGameStore((s) => s.chatBusy);
   const setActiveCharacter = useGameStore((s) => s.setActiveCharacter);
   const cycleOutfit = useGameStore((s) => s.cycleOutfit);
@@ -42,6 +43,14 @@ export default function NeedsHud() {
   const avg = (char.needs.energy + char.needs.hunger + char.needs.fun + char.needs.hygiene) / 4;
   const mood =
     avg >= MOOD_HAPPY_THRESHOLD ? 'Happy' : avg >= MOOD_OKAY_THRESHOLD ? 'Okay' : 'Needs Care';
+  const outgoingRel = relationships.find((r) => r.fromId === activeCharacterId);
+  const relToneClass = !outgoingRel
+    ? 'bg-slate-800 border-slate-700 text-slate-300'
+    : outgoingRel.affinity <= -20
+      ? 'bg-rose-500/15 border-rose-500/35 text-rose-200'
+      : outgoingRel.affinity < 20
+        ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+        : 'bg-sky-500/10 border-sky-500/30 text-sky-200';
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,7 +60,7 @@ export default function NeedsHud() {
     const targetId = latest.activeCharacterId;
     setDraft('');
     setChatBusy(true);
-    addLog({ kind: 'chat', characterId: targetId, source: 'you', text: message });
+    addLog({ kind: 'chat', characterId: targetId, source: 'owner', text: message });
     try {
       const res = await sendChatMessage({
         characterId: targetId,
@@ -160,11 +169,25 @@ export default function NeedsHud() {
             })}
           </div>
         </div>
-        <form onSubmit={onSubmit} className="flex gap-2">
+        <form onSubmit={onSubmit} className="flex items-center gap-2">
+          {outgoingRel && (
+            <span
+              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-medium shrink-0 ${relToneClass}`}
+              title={`${char.name} → ${outgoingRel.toId === 'alex' ? 'Alex' : 'Maya'}: ${outgoingRel.label} (${outgoingRel.affinity >= 0 ? '+' : ''}${outgoingRel.affinity}/100)${outgoingRel.feeling ? ` — ${outgoingRel.feeling}` : ''}`}
+            >
+              <span className="capitalize">
+                → {outgoingRel.toId === 'alex' ? 'Alex' : 'Maya'}: {outgoingRel.label}
+              </span>
+              <span className="tabular-nums opacity-80">
+                ({outgoingRel.affinity >= 0 ? '+' : ''}
+                {outgoingRel.affinity})
+              </span>
+            </span>
+          )}
           <input
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder={`Talk to ${char.name} (e.g. 'cook dinner' or 'how are you?')`}
+            placeholder={`Message ${char.name} as Cottage Owner (e.g. 'how are you and the cottage?')`}
             className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-emerald-400/60"
           />
           <button
