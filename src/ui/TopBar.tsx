@@ -3,7 +3,19 @@ import { useGameStore } from '../store/useGameStore.ts';
 const SPEEDS = [0, 1, 2] as const;
 
 export default function TopBar() {
-  const { day, timeMinutes, speed, muted, setSpeed, toggleMute, rotateCamera } = useGameStore();
+  const {
+    day,
+    timeMinutes,
+    speed,
+    muted,
+    aiEnabled,
+    logsOpen,
+    setSpeed,
+    toggleMute,
+    toggleAi,
+    toggleLogs,
+    rotateCamera,
+  } = useGameStore();
   const totalMin = Math.floor(timeMinutes);
   const h24 = Math.floor(totalMin / 60) % 24;
   const m = totalMin % 60;
@@ -14,6 +26,17 @@ export default function TopBar() {
     <header className="flex items-center justify-between px-4 py-2 bg-slate-900 border-b border-slate-800 shrink-0">
       <h1 className="font-bold text-white text-sm sm:text-base">Cozy Cottage 3D</h1>
       <div className="flex items-center gap-2 text-xs">
+        <button
+          onClick={toggleAi}
+          className={`px-2.5 py-1 rounded-full font-semibold border transition ${
+            aiEnabled
+              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
+              : 'bg-slate-800 text-slate-300 border-slate-700'
+          }`}
+          title="Toggle autonomous AI decisions"
+        >
+          {aiEnabled ? 'AI: On' : 'AI: Off'}
+        </button>
         <span className="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 tabular-nums">
           Day {day} · {h12}:{String(m).padStart(2, '0')} {ampm}
         </span>
@@ -30,6 +53,18 @@ export default function TopBar() {
         </div>
         <button onClick={() => rotateCamera(-Math.PI / 4)} className="px-2 py-1 rounded-full bg-slate-800 border border-slate-700">⟲</button>
         <button onClick={() => rotateCamera(Math.PI / 4)} className="px-2 py-1 rounded-full bg-slate-800 border border-slate-700">⟳</button>
+        <button
+          onClick={toggleLogs}
+          className={`px-2 py-1 rounded-full border transition ${
+            logsOpen
+              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
+              : 'bg-slate-800 border-slate-700 text-slate-200'
+          }`}
+          title="Open Alex's thought & memory logs"
+          aria-label="Toggle logs"
+        >
+          📋
+        </button>
         <button onClick={toggleMute} className="px-2 py-1 rounded-full bg-slate-800 border border-slate-700">{muted ? '🔇' : '🔊'}</button>
       </div>
     </header>

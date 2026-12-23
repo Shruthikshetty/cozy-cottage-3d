@@ -1,6 +1,7 @@
 import TopBar from './ui/TopBar.tsx';
 import CottageScene from './scene/CottageScene.tsx';
 import NeedsHud from './ui/NeedsHud.tsx';
+import LogsPanel from './ui/LogsPanel.tsx';
 
 export default function App() {
   return (
@@ -8,6 +9,7 @@ export default function App() {
       <TopBar />
       <CottageScene />
       <NeedsHud />
+      <LogsPanel />
     </div>
   );
 }

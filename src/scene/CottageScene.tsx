@@ -14,6 +14,7 @@ import {
 import { FURNITURE_CATALOG, OUTFITS, type FurnitureItem } from '../data/furnitureCatalog.ts';
 import { findPath, canStandAt } from '../game/pathfinding.ts';
 import { playTone } from '../game/audio.ts';
+import { requestAiDecision } from '../game/aiClient.ts';
 import { useGameStore, type Needs } from '../store/useGameStore.ts';
 import {
   buildFurnitureMesh,
@@ -283,7 +284,40 @@ export default function CottageScene() {
 
     let last = performance.now();
     let hudTimer = 0;
+    let aiCooldown = 0.2;
+    let prevAiEnabled = useGameStore.getState().aiEnabled;
+    let aiInFlight = false;
     let rafId = 0;
+
+    const triggerFurnitureInteraction = (obj: FurnitureItem) => {
+      const store = useGameStore.getState();
+      if (obj.id === 'wardrobe') {
+        store.cycleOutfit();
+      } else if (obj.id === 'lamp' && lampGroup) {
+        lampOn = !lampOn;
+        const ld = lampGroup.userData as LampUserData;
+        if (ld.lampLight) ld.lampLight.intensity = lampOn ? 1.2 : 0;
+        if (ld.lampShade) ld.lampShade.emissiveIntensity = lampOn ? 0.75 : 0.05;
+      } else if (obj.duration) {
+        sim.action = { obj, t: 0 };
+      }
+      sim.targetObj = null;
+    };
+
+    const navigateToFurniture = (obj: FurnitureItem) => {
+      const cur = worldToTile(sim.x, sim.z);
+      const spot = tileToWorld(obj.interactSpot.col, obj.interactSpot.row);
+      marker.position.set(spot.x, 0.06, spot.z);
+      markerAlpha = 0.85;
+      if (cur.c === obj.interactSpot.col && cur.r === obj.interactSpot.row) {
+        sim.path = [];
+        triggerFurnitureInteraction(obj);
+        return;
+      }
+      const nextPath = findPath(blocked, cur.c, cur.r, obj.interactSpot.col, obj.interactSpot.row);
+      sim.path = nextPath;
+      sim.targetObj = nextPath.length > 0 ? obj : null;
+    };
 
     const animate = (now: number) => {
       const dt = Math.min(0.05, (now - last) / 1000);
@@ -295,6 +329,17 @@ export default function CottageScene() {
       parts.hairMat.color.setHex(outfit.hair);
       parts.skinMat.color.setHex(outfit.skin);
 
+      // Consume queued actions coming from chat or AI.
+      if (store.pendingActionId) {
+        const actionId = store.consumeQueuedAction();
+        const found = FURNITURE_CATALOG.find((item) => item.id === actionId);
+        if (found) {
+          sim.action = null;
+          navigateToFurniture(found);
+          aiCooldown = 6;
+        }
+      }
+
       let ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
       let iz = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
       const speed = 3.8 * (store.speed === 2 ? 1.35 : 1);
@@ -305,6 +350,7 @@ export default function CottageScene() {
         sim.path = [];
         sim.targetObj = null;
         sim.action = null;
+        aiCooldown = 6;
         const len = Math.hypot(ix, iz);
         ix /= len;
         iz /= len;
@@ -326,17 +372,7 @@ export default function CottageScene() {
           sim.z = tgt.z;
           sim.path.shift();
           if (sim.path.length === 0 && sim.targetObj) {
-            if (sim.targetObj.id === 'wardrobe') {
-              store.cycleOutfit();
-            } else if (sim.targetObj.id === 'lamp' && lampGroup) {
-              lampOn = !lampOn;
-              const ld = lampGroup.userData as LampUserData;
-              if (ld.lampLight) ld.lampLight.intensity = lampOn ? 1.2 : 0;
-              if (ld.lampShade) ld.lampShade.emissiveIntensity = lampOn ? 0.75 : 0.05;
-            } else if (sim.targetObj.duration) {
-              sim.action = { obj: sim.targetObj, t: 0 };
-            }
-            sim.targetObj = null;
+            triggerFurnitureInteraction(sim.targetObj);
           }
         } else {
           sim.x += (dx / dist) * speed * dt;
@@ -379,6 +415,51 @@ export default function CottageScene() {
         camState.lookZ + Math.cos(camState.angle) * camState.dist * 0.72
       );
       camera.lookAt(camState.lookX, 0.4, camState.lookZ);
+
+      // Lightweight idle AI trigger (runs only when auto-AI is enabled and Alex is idle).
+      if (store.aiEnabled && !prevAiEnabled) {
+        aiCooldown = 0.1;
+      }
+      prevAiEnabled = store.aiEnabled;
+
+      if (store.aiEnabled && store.speed > 0 && !moving && !sim.action && !sim.targetObj && !aiInFlight) {
+        aiCooldown -= dt;
+        if (aiCooldown <= 0) {
+          aiInFlight = true;
+          aiCooldown = 8;
+          void requestAiDecision({
+            characterId: 'alex',
+            day: store.day,
+            timeMinutes: store.timeMinutes,
+            needs: { ...store.needs },
+          })
+            .then((res) => {
+              const latest = useGameStore.getState();
+              if (!latest.aiEnabled) return;
+              latest.setThought(res.say);
+              latest.addLog({
+                kind: 'think',
+                source: res.source,
+                actionId: res.actionId,
+                text: res.say,
+              });
+              if (res.compressed) {
+                latest.addLog({
+                  kind: 'memory',
+                  source: 'sqlite',
+                  text: 'Compressed old messages into short-term memory, updated personality, and archived overflow to long-term SQL.',
+                });
+              }
+              const obj = FURNITURE_CATALOG.find((item) => item.id === res.actionId);
+              if (obj && sim.path.length === 0 && !sim.action) {
+                navigateToFurniture(obj);
+              }
+            })
+            .finally(() => {
+              aiInFlight = false;
+            });
+        }
+      }
 
       hudTimer += dt;
       if (hudTimer > 0.2 && store.speed > 0) {
