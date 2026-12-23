@@ -29,8 +29,61 @@ export interface LongTermMemoryRow {
   created_at: string;
 }
 
+export interface StarterProfile {
+  name: string;
+  personality: string;
+  shortTermMemory: string;
+  backgroundFacts: Array<{ content: string; importance: number }>;
+}
+
 export const DEFAULT_ALEX_PERSONALITY =
-  'Alex is a warm, curious cottage resident who enjoys cozy routines, good food, relaxing TV shows, and fresh air in the garden. Friendly, concise, and slightly playful.';
+  'Alex is a warm, curious, slightly playful cottage resident who loves cooking simple comfort food, watching cozy TV shows, tinkering with lamps and routines, and unwinding on the garden bench. Used to work in a busy city studio before moving to this quiet cottage with longtime friend Maya to slow down and enjoy everyday life. Friendly, concise, and observant.';
+
+export const DEFAULT_MAYA_PERSONALITY =
+  'Maya is a cheerful, creative, expressive cottage resident who loves painting, herbal tea, long bubble baths, sunny breaks outside on the garden bench, and catching up with Alex. Grew up near the coast and moved into this cozy cottage with Alex to find creative inspiration and a calmer pace. Kind, upbeat, and subtly nostalgic.';
+
+export const STARTER_PROFILES: Record<string, StarterProfile> = {
+  alex: {
+    name: 'Alex',
+    personality: DEFAULT_ALEX_PERSONALITY,
+    shortTermMemory:
+      'Recently moved into the cozy cottage with Maya to take a break from busy city life. Still unpacking routines and getting to know the house.',
+    backgroundFacts: [
+      {
+        content: 'Alex used to work long hours in a busy city design studio before moving to the cottage.',
+        importance: 4,
+      },
+      {
+        content: 'Alex moved into the cottage with longtime friend Maya to enjoy a calmer, cozier lifestyle.',
+        importance: 5,
+      },
+      {
+        content: 'Alex loves cooking comfort meals on the stove and relaxing on the sofa with a good TV show.',
+        importance: 3,
+      },
+    ],
+  },
+  maya: {
+    name: 'Maya',
+    personality: DEFAULT_MAYA_PERSONALITY,
+    shortTermMemory:
+      'Just settled into the cozy cottage alongside Alex. Excited to decorate the rooms, enjoy quiet mornings, and spend time in the garden.',
+    backgroundFacts: [
+      {
+        content: 'Maya grew up near the coast and loves painting, warm tea, and bright cozy spaces.',
+        importance: 4,
+      },
+      {
+        content: 'Maya shares the cottage with Alex and always enjoys chatting with him during the day.',
+        importance: 5,
+      },
+      {
+        content: 'Maya recharges with bubble baths, fresh air on the garden bench, and creative daydreaming.',
+        importance: 3,
+      },
+    ],
+  },
+};
 
 export function resolveDataDir(): string {
   const override = process.env.COZY_DATA_DIR?.trim();
@@ -96,24 +149,72 @@ db.exec(`
 
 export function ensureCharacter(
   id: string,
-  name = id.charAt(0).toUpperCase() + id.slice(1),
-  defaultPersonality = DEFAULT_ALEX_PERSONALITY
+  name?: string,
+  defaultPersonality?: string
 ): CharacterRow {
   const existing = db
     .query<CharacterRow, [string]>('SELECT * FROM characters WHERE id = ?')
     .get(id);
-  if (existing) return existing;
+  const starter = STARTER_PROFILES[id];
+  if (existing) {
+    // Non-destructive backfill for pre-existing DB rows that have no background memories yet.
+    if (starter) {
+      const ltmCount =
+        db
+          .query<{ count: number }, [string]>(
+            'SELECT COUNT(*) as count FROM long_term_memories WHERE character_id = ?'
+          )
+          .get(id)?.count ?? 0;
+      const now = new Date().toISOString();
+      if (ltmCount === 0 && starter.backgroundFacts.length > 0) {
+        const insertLtm = db.query(
+          'INSERT INTO long_term_memories (character_id, content, importance, created_at) VALUES (?, ?, ?, ?)'
+        );
+        const insertFts = db.query(
+          'INSERT INTO long_term_memories_fts (content, character_id, memory_id) VALUES (?, ?, ?)'
+        );
+        for (const fact of starter.backgroundFacts) {
+          const res = insertLtm.run(id, fact.content, fact.importance, now);
+          insertFts.run(fact.content, id, Number(res.lastInsertRowid));
+        }
+      }
+      if (!existing.short_term_memory && starter.shortTermMemory) {
+        db.query(
+          'UPDATE characters SET short_term_memory = ?, updated_at = ? WHERE id = ?'
+        ).run(starter.shortTermMemory, now, id);
+        return { ...existing, short_term_memory: starter.shortTermMemory, updated_at: now };
+      }
+    }
+    return existing;
+  }
 
+  const resolvedName = name ?? starter?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
+  const resolvedPersonality = defaultPersonality ?? starter?.personality ?? DEFAULT_ALEX_PERSONALITY;
+  const resolvedStm = starter?.shortTermMemory ?? '';
   const now = new Date().toISOString();
+
   db.query(
     'INSERT INTO characters (id, name, personality, short_term_memory, updated_at) VALUES (?, ?, ?, ?, ?)'
-  ).run(id, name, defaultPersonality, '', now);
+  ).run(id, resolvedName, resolvedPersonality, resolvedStm, now);
+
+  if (starter?.backgroundFacts.length) {
+    const insertLtm = db.query(
+      'INSERT INTO long_term_memories (character_id, content, importance, created_at) VALUES (?, ?, ?, ?)'
+    );
+    const insertFts = db.query(
+      'INSERT INTO long_term_memories_fts (content, character_id, memory_id) VALUES (?, ?, ?)'
+    );
+    for (const fact of starter.backgroundFacts) {
+      const res = insertLtm.run(id, fact.content, fact.importance, now);
+      insertFts.run(fact.content, id, Number(res.lastInsertRowid));
+    }
+  }
 
   return {
     id,
-    name,
-    personality: defaultPersonality,
-    short_term_memory: '',
+    name: resolvedName,
+    personality: resolvedPersonality,
+    short_term_memory: resolvedStm,
     updated_at: now,
   };
 }

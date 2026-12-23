@@ -88,7 +88,16 @@ export interface CharacterParts {
   plumbob: THREE.Mesh;
 }
 
-export function buildCharacterMesh(outfit: Outfit): { group: THREE.Group; parts: CharacterParts } {
+export interface CharacterOptions {
+  variant?: 'male' | 'female';
+  plumbobColor?: number;
+}
+
+export function buildCharacterMesh(
+  outfit: Outfit,
+  options: CharacterOptions = {}
+): { group: THREE.Group; parts: CharacterParts } {
+  const isFemale = options.variant === 'female';
   const group = new THREE.Group();
   const shirtMat = stdMat(outfit.shirt, 0.75);
   const pantsMat = stdMat(outfit.pants, 0.82);
@@ -97,28 +106,50 @@ export function buildCharacterMesh(outfit: Outfit): { group: THREE.Group; parts:
   const shoeMat = stdMat(0x1f2937, 0.6);
 
   const leftLeg = new THREE.Group();
-  leftLeg.position.set(-0.1, 0.42, 0);
-  addBox(leftLeg, 0.14, 0.36, 0.14, 0, -0.18, 0, pantsMat);
-  addBox(leftLeg, 0.15, 0.08, 0.22, 0, -0.38, 0.04, shoeMat);
+  leftLeg.position.set(-0.095, 0.42, 0);
+  addBox(leftLeg, 0.125, 0.36, 0.125, 0, -0.18, 0, isFemale ? skinMat : pantsMat);
+  addBox(leftLeg, 0.14, 0.08, 0.2, 0, -0.38, 0.04, shoeMat);
 
   const rightLeg = new THREE.Group();
-  rightLeg.position.set(0.1, 0.42, 0);
-  addBox(rightLeg, 0.14, 0.36, 0.14, 0, -0.18, 0, pantsMat);
-  addBox(rightLeg, 0.15, 0.08, 0.22, 0, -0.38, 0.04, shoeMat);
+  rightLeg.position.set(0.095, 0.42, 0);
+  addBox(rightLeg, 0.125, 0.36, 0.125, 0, -0.18, 0, isFemale ? skinMat : pantsMat);
+  addBox(rightLeg, 0.14, 0.08, 0.2, 0, -0.38, 0.04, shoeMat);
 
-  const torso = addBox(group, 0.38, 0.48, 0.24, 0, 0.66, 0, shirtMat);
+  const torso = addBox(
+    group,
+    isFemale ? 0.34 : 0.38,
+    0.46,
+    isFemale ? 0.21 : 0.24,
+    0,
+    0.66,
+    0,
+    shirtMat
+  );
 
+  if (isFemale) {
+    // Cozy flared skirt silhouette.
+    const skirt = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.16, 0.26, 0.24, 12),
+      pantsMat
+    );
+    skirt.position.set(0, 0.42, 0);
+    skirt.castShadow = true;
+    skirt.receiveShadow = true;
+    group.add(skirt);
+  }
+
+  const armOffset = isFemale ? 0.23 : 0.26;
   const leftArm = new THREE.Group();
-  leftArm.position.set(-0.26, 0.84, 0);
-  addBox(leftArm, 0.11, 0.34, 0.11, 0, -0.14, 0, shirtMat);
-  const lh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
+  leftArm.position.set(-armOffset, 0.84, 0);
+  addBox(leftArm, 0.1, 0.34, 0.1, 0, -0.14, 0, shirtMat);
+  const lh = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), skinMat);
   lh.position.set(0, -0.33, 0);
   leftArm.add(lh);
 
   const rightArm = new THREE.Group();
-  rightArm.position.set(0.26, 0.84, 0);
-  addBox(rightArm, 0.11, 0.34, 0.11, 0, -0.14, 0, shirtMat);
-  const rh = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
+  rightArm.position.set(armOffset, 0.84, 0);
+  addBox(rightArm, 0.1, 0.34, 0.1, 0, -0.14, 0, shirtMat);
+  const rh = new THREE.Mesh(new THREE.SphereGeometry(0.056, 8, 8), skinMat);
   rh.position.set(0, -0.33, 0);
   rightArm.add(rh);
 
@@ -134,15 +165,41 @@ export function buildCharacterMesh(outfit: Outfit): { group: THREE.Group; parts:
   hairCap.rotation.x = -0.18;
   hairCap.castShadow = true;
 
+  if (isFemale) {
+    // Flowing back hair and side locks.
+    const backHair = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.16), hairMat);
+    backHair.position.set(0, 1.0, -0.14);
+    backHair.castShadow = true;
+    const leftLock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.14), hairMat);
+    leftLock.position.set(-0.2, 1.02, 0.02);
+    leftLock.castShadow = true;
+    const rightLock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.28, 0.14), hairMat);
+    rightLock.position.set(0.2, 1.02, 0.02);
+    rightLock.castShadow = true;
+    group.add(backHair, leftLock, rightLock);
+  }
+
   const eyeMat = stdMat(0x0f172a, 0.25);
   const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
   leftEye.position.set(-0.075, 1.12, 0.195);
   const rightEye = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeMat);
   rightEye.position.set(0.075, 1.12, 0.195);
 
+  if (isFemale) {
+    const blushMat = stdMat(0xfb7185, 0.85);
+    const leftBlush = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), blushMat);
+    leftBlush.scale.set(1.2, 0.65, 0.4);
+    leftBlush.position.set(-0.115, 1.07, 0.185);
+    const rightBlush = leftBlush.clone();
+    rightBlush.position.x = 0.115;
+    group.add(leftBlush, rightBlush);
+  }
+
+  const plumbobColor = options.plumbobColor ?? (isFemale ? 0xf472b6 : 0x22c55e);
+  const plumbobEmissive = isFemale ? 0xdb2777 : 0x16a34a;
   const plumbob = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.16),
-    stdMat(0x22c55e, 0.2, 0.1, { emissive: 0x16a34a, emissiveIntensity: 0.7 })
+    stdMat(plumbobColor, 0.2, 0.1, { emissive: plumbobEmissive, emissiveIntensity: 0.7 })
   );
   plumbob.scale.set(0.72, 1.38, 0.72);
   plumbob.position.y = 1.72;

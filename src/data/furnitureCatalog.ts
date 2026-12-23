@@ -44,6 +44,14 @@ export const OUTFITS: Outfit[] = [
   { shirt: 0x8b5cf6, pants: 0x1f2937, hair: 0x78350f, skin: 0xf5cfa0, name: 'Lavender Lounge' },
 ];
 
+export const FEMALE_OUTFITS: Outfit[] = [
+  { shirt: 0xf43f5e, pants: 0xfda4af, hair: 0x3b1f0f, skin: 0xf5cfa0, name: 'Rose Cozy' },
+  { shirt: 0xa78bfa, pants: 0x312e81, hair: 0x1c1917, skin: 0xe8b48a, name: 'Lilac Knit' },
+  { shirt: 0x34d399, pants: 0x1e293b, hair: 0x78350f, skin: 0xf5cfa0, name: 'Mint Breeze' },
+  { shirt: 0xfbbf24, pants: 0x475569, hair: 0x27272a, skin: 0xd99b6c, name: 'Honey Glow' },
+  { shirt: 0x38bdf8, pants: 0x1e3a5f, hair: 0x92400e, skin: 0xf5cfa0, name: 'Sky Soft' },
+];
+
 export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'bed', name: 'Cozy Bed', actionLabel: 'Sleep (+Energy)', col: 3, row: 2, w: 2, h: 2, interactSpot: { col: 5, row: 3 }, effect: { energy: 24 }, duration: 5.0, statusText: 'Sleeping soundly...', bubble: 'Zzz...' },
   { id: 'lamp', name: 'Bedside Lamp', actionLabel: 'Toggle Light', col: 5, row: 2, w: 1, h: 1, interactSpot: { col: 5, row: 3 }, isToggle: true, defaultState: true },

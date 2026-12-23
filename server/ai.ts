@@ -3,11 +3,14 @@ import { z } from 'zod';
 import {
   addMessage,
   applyCompression,
+  DEFAULT_ALEX_PERSONALITY,
+  DEFAULT_MAYA_PERSONALITY,
   ensureCharacter,
   getAllMessagesForCompression,
   getMessageCount,
   getRecentMessages,
   searchLongTermMemories,
+  STARTER_PROFILES,
 } from './db.ts';
 import { resolveProviderModel } from './provider.ts';
 
@@ -99,8 +102,21 @@ function buildCompactStateLine(ctx: TurnContext): string {
   return `D${ctx.day} ${formatClock(ctx.timeMinutes)} | e:${Math.round(energy)} h:${Math.round(hunger)} f:${Math.round(fun)} y:${Math.round(hygiene)} | ids:${ACTION_IDS.join(',')}`;
 }
 
+function ensureResident(characterId: string) {
+  const defaultPersonality =
+    characterId === 'maya' ? DEFAULT_MAYA_PERSONALITY : DEFAULT_ALEX_PERSONALITY;
+  return ensureCharacter(characterId, undefined, defaultPersonality);
+}
+
+function buildHousematesLine(characterId: string): string {
+  const others = Object.entries(STARTER_PROFILES)
+    .filter(([id]) => id !== characterId)
+    .map(([, p]) => `${p.name} (lives with you in the cottage; ${p.shortTermMemory})`);
+  return others.length > 0 ? others.join(' | ') : '(none)';
+}
+
 function buildMemoryBlock(characterId: string, query: string) {
-  const char = ensureCharacter(characterId);
+  const char = ensureResident(characterId);
   const rag = searchLongTermMemories(characterId, query, 3);
   const recent = getRecentMessages(characterId, 6);
 
@@ -121,7 +137,7 @@ export async function maybeCompressMemory(characterId: string): Promise<boolean>
   const toArchive = getAllMessagesForCompression(characterId, KEEP_RECENT_MESSAGES);
   if (toArchive.length === 0) return false;
 
-  const char = ensureCharacter(characterId);
+  const char = ensureResident(characterId);
   const active = resolveProviderModel();
   const archivedIds = toArchive.map((m) => m.id);
   const transcript = toArchive.map((m) => `${m.role}: ${m.content}`).join('\n');
@@ -208,6 +224,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<{
       maxRetries: 1,
       prompt: [
         `You are ${char.name} in a cozy 3D cottage. Pick ONE next action id and a very short thought (<= 10 words). Prioritize any need below 45 (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub).`,
+        `Housemates: ${buildHousematesLine(ctx.characterId)}`,
         `Persona: ${char.personality}`,
         `STM: ${char.short_term_memory || '(empty)'}`,
         `LTM:\n${ragText}`,
@@ -259,6 +276,7 @@ export async function chatWithResident(
       maxRetries: 1,
       prompt: [
         `You are ${char.name} in a cozy 3D cottage. Reply warmly in 1 short sentence. Set actionId only if the user asks you to do something or it fits naturally; otherwise null.`,
+        `Housemates: ${buildHousematesLine(ctx.characterId)}`,
         `Persona: ${char.personality}`,
         `STM: ${char.short_term_memory || '(empty)'}`,
         `LTM:\n${ragText}`,
