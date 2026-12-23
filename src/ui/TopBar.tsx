@@ -31,11 +31,11 @@ export default function TopBar() {
           className={`px-2.5 py-1 rounded-full font-semibold border transition ${
             aiEnabled
               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/60'
-              : 'bg-slate-800 text-slate-300 border-slate-700'
+              : 'bg-amber-500/20 text-amber-300 border-amber-400/60'
           }`}
-          title="Toggle autonomous AI decisions"
+          title="Switch between autonomous AI mode and manual click/WASD control"
         >
-          {aiEnabled ? 'AI: On' : 'AI: Off'}
+          {aiEnabled ? '🤖 AI' : '🎮 Manual'}
         </button>
         <span className="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 tabular-nums">
           Day {day} · {h12}:{String(m).padStart(2, '0')} {ampm}

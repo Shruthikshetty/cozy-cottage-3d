@@ -207,7 +207,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<{
       output: Output.object({ schema: decisionSchema }),
       maxRetries: 1,
       prompt: [
-        `You are ${char.name} in a cozy 3D cottage. Pick ONE next action id and a very short thought (<= 10 words).`,
+        `You are ${char.name} in a cozy 3D cottage. Pick ONE next action id and a very short thought (<= 10 words). Prioritize any need below 45 (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub).`,
         `Persona: ${char.personality}`,
         `STM: ${char.short_term_memory || '(empty)'}`,
         `LTM:\n${ragText}`,

@@ -12,6 +12,13 @@ const NEED_ICONS: Record<keyof Needs, string> = {
   hygiene: '🫧',
 };
 
+const NEED_ACTION: Record<keyof Needs, { actionId: string; label: string }> = {
+  energy: { actionId: 'bed', label: 'Sleep at Bed (+Energy)' },
+  hunger: { actionId: 'stove', label: 'Cook at Stove (+Hunger)' },
+  fun: { actionId: 'tv', label: 'Watch TV (+Fun)' },
+  hygiene: { actionId: 'bathtub', label: 'Take Bath (+Hygiene)' },
+};
+
 export default function NeedsHud() {
   const {
     needs,
@@ -86,21 +93,39 @@ export default function NeedsHud() {
               <span className="text-slate-300">{thoughtText ? `“${thoughtText}”` : statusText}</span>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:min-w-[420px]">
-            {(Object.entries(needs) as Array<[keyof Needs, number]>).map(([key, val]) => (
-              <div key={key} className="bg-slate-800 rounded-xl px-2.5 py-1.5 border border-slate-700">
-                <div className="flex justify-between text-[11px] capitalize mb-1">
-                  <span>{NEED_ICONS[key]} {key}</span>
-                  <span className="tabular-nums text-slate-400">{Math.round(val)}%</span>
-                </div>
-                <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${Math.round(val)}%`, backgroundColor: colorFor(val) }}
-                  />
-                </div>
-              </div>
-            ))}
+          <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:min-w-[460px]">
+            {(Object.entries(needs) as Array<[keyof Needs, number]>).map(([key, val]) => {
+              const target = NEED_ACTION[key];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    queueAction(target.actionId);
+                    setThought(`Heading to ${target.actionId}...`);
+                    addLog({
+                      kind: 'think',
+                      source: 'hud',
+                      actionId: target.actionId,
+                      text: `Sent to restore ${key} (${target.label})`,
+                    });
+                  }}
+                  title={`Click to send Alex: ${target.label}`}
+                  className="bg-slate-800 hover:bg-slate-700/90 hover:border-emerald-400/50 transition rounded-xl px-2.5 py-1.5 border border-slate-700 text-left cursor-pointer"
+                >
+                  <div className="flex justify-between items-center gap-2 text-[11px] capitalize mb-1">
+                    <span className="truncate">{NEED_ICONS[key]} {key}</span>
+                    <span className="tabular-nums text-slate-400 shrink-0">{Math.round(val)}%</span>
+                  </div>
+                  <div className="h-2 bg-slate-700 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{ width: `${Math.round(val)}%`, backgroundColor: colorFor(val) }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
         <form onSubmit={onSubmit} className="flex gap-2">

@@ -218,6 +218,10 @@ export default function CottageScene() {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (useGameStore.getState().aiEnabled) {
+        renderer.domElement.style.cursor = 'default';
+        return;
+      }
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
       const fHits = raycaster.intersectObjects(clickableFurn);
@@ -225,6 +229,7 @@ export default function CottageScene() {
     };
 
     const onPointerDown = (e: PointerEvent) => {
+      if (useGameStore.getState().aiEnabled) return;
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
 
@@ -345,7 +350,7 @@ export default function CottageScene() {
       const speed = 3.8 * (store.speed === 2 ? 1.35 : 1);
       let moving = false;
 
-      if ((ix || iz) && store.speed > 0) {
+      if (!store.aiEnabled && (ix || iz) && store.speed > 0) {
         moving = true;
         sim.path = [];
         sim.targetObj = null;
@@ -489,7 +494,9 @@ export default function CottageScene() {
           day: nextDay,
           timeMinutes: nextTime,
           needs,
-          statusText: sim.action?.obj.statusText ?? 'Click floor/furniture or use WASD',
+          statusText:
+            sim.action?.obj.statusText ??
+            (store.aiEnabled ? 'AI Mode — autonomous' : 'Manual Mode — click or use WASD'),
         });
       }
 
