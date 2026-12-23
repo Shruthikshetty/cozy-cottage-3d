@@ -3,15 +3,13 @@ import { z } from 'zod';
 import {
   addMessage,
   applyCompression,
-  DEFAULT_ALEX_PERSONALITY,
-  DEFAULT_MAYA_PERSONALITY,
   ensureCharacter,
   getAllMessagesForCompression,
   getMessageCount,
   getRecentMessages,
   searchLongTermMemories,
-  STARTER_PROFILES,
 } from './db.ts';
+import { CHARACTER_CONFIGS, getCharacterConfig } from './characters.config.ts';
 import { resolveProviderModel } from './provider.ts';
 
 export const ACTION_IDS = [
@@ -103,15 +101,14 @@ function buildCompactStateLine(ctx: TurnContext): string {
 }
 
 function ensureResident(characterId: string) {
-  const defaultPersonality =
-    characterId === 'maya' ? DEFAULT_MAYA_PERSONALITY : DEFAULT_ALEX_PERSONALITY;
-  return ensureCharacter(characterId, undefined, defaultPersonality);
+  const cfg = getCharacterConfig(characterId);
+  return ensureCharacter(characterId, cfg?.name, cfg?.personality);
 }
 
 function buildHousematesLine(characterId: string): string {
-  const others = Object.entries(STARTER_PROFILES)
-    .filter(([id]) => id !== characterId)
-    .map(([, p]) => `${p.name} (lives with you in the cottage; ${p.shortTermMemory})`);
+  const others = Object.values(CHARACTER_CONFIGS)
+    .filter((c) => c.id !== characterId)
+    .map((p) => `${p.name} (lives with you in the cottage; ${p.shortTermMemory})`);
   return others.length > 0 ? others.join(' | ') : '(none)';
 }
 
@@ -138,7 +135,7 @@ export async function maybeCompressMemory(characterId: string): Promise<boolean>
   if (toArchive.length === 0) return false;
 
   const char = ensureResident(characterId);
-  const active = resolveProviderModel();
+  const active = resolveProviderModel(characterId);
   const archivedIds = toArchive.map((m) => m.id);
   const transcript = toArchive.map((m) => `${m.role}: ${m.content}`).join('\n');
 
@@ -204,7 +201,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<{
   source: 'ai' | 'utility';
   compressed: boolean;
 }> {
-  const active = resolveProviderModel();
+  const active = resolveProviderModel(ctx.characterId);
   if (!active) {
     const pick = pickUtilityAction(ctx.needs);
     addMessage(ctx.characterId, 'event', `chose ${pick.actionId}: ${pick.say}`);
@@ -258,7 +255,7 @@ export async function chatWithResident(
   const userText = ctx.message.trim();
   addMessage(ctx.characterId, 'user', userText);
 
-  const active = resolveProviderModel();
+  const active = resolveProviderModel(ctx.characterId);
   if (!active) {
     const pick = pickUtilityAction(ctx.needs);
     const say = `Got it! (No AI key set yet—I'll head to ${pick.actionId}.)`;

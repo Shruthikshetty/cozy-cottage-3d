@@ -55,7 +55,7 @@ Bun.serve({
         return json({
           ...getMemorySnapshot(characterId),
           historyThreshold: HISTORY_THRESHOLD,
-          ...getProviderStatus(),
+          ...getProviderStatus(characterId),
         });
       }
 

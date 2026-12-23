@@ -314,7 +314,12 @@ export default function CottageScene() {
       dist: 15.2,
       lookX: residents.alex.x,
       lookZ: residents.alex.z,
+      panX: 0,
+      panZ: 0,
     };
+    let isPanning = false;
+    let panLastX = 0;
+    let panLastY = 0;
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -326,6 +331,20 @@ export default function CottageScene() {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      if (isPanning) {
+        const dx = e.clientX - panLastX;
+        const dy = e.clientY - panLastY;
+        panLastX = e.clientX;
+        panLastY = e.clientY;
+        const cosA = Math.cos(camState.angle);
+        const sinA = Math.sin(camState.angle);
+        const panSpeed = camState.dist * 0.0014;
+        camState.panX = Math.max(-14, Math.min(14, camState.panX + (-dx * cosA - dy * sinA) * panSpeed));
+        camState.panZ = Math.max(-14, Math.min(14, camState.panZ + (dx * sinA - dy * cosA) * panSpeed));
+        renderer.domElement.style.cursor = 'grabbing';
+        return;
+      }
+
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
       const cHits = raycaster.intersectObjects(characterHitBoxes);
@@ -341,7 +360,31 @@ export default function CottageScene() {
       renderer.domElement.style.cursor = fHits.length > 0 ? 'pointer' : 'default';
     };
 
+    const onPointerUp = (e: PointerEvent) => {
+      if (isPanning && (e.button === 1 || e.buttons === 0)) {
+        isPanning = false;
+        if (renderer.domElement.hasPointerCapture(e.pointerId)) {
+          renderer.domElement.releasePointerCapture(e.pointerId);
+        }
+        renderer.domElement.style.cursor = 'default';
+      }
+    };
+
+    const onAuxClick = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+
     const onPointerDown = (e: PointerEvent) => {
+      if (e.button === 1) {
+        e.preventDefault();
+        isPanning = true;
+        panLastX = e.clientX;
+        panLastY = e.clientY;
+        renderer.domElement.setPointerCapture(e.pointerId);
+        renderer.domElement.style.cursor = 'grabbing';
+        return;
+      }
+
       updatePointer(e);
       raycaster.setFromCamera(pointer, camera);
 
@@ -405,6 +448,9 @@ export default function CottageScene() {
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointercancel', onPointerUp);
+    renderer.domElement.addEventListener('auxclick', onAuxClick);
     const kd = onKey(true);
     const ku = onKey(false);
     window.addEventListener('keydown', kd);
@@ -419,6 +465,7 @@ export default function CottageScene() {
     let socialCooldown = 5.0;
     let socialIndex = 0;
     let prevAiEnabled = useGameStore.getState().aiEnabled;
+    let prevActiveId = useGameStore.getState().activeCharacterId;
     let rafId = 0;
 
     const triggerFurnitureInteraction = (sim: ResidentSim, obj: FurnitureItem) => {
@@ -626,10 +673,18 @@ export default function CottageScene() {
       }
 
       const focusSim = residents[activeId];
+      if (activeId !== prevActiveId) {
+        camState.panX = 0;
+        camState.panZ = 0;
+        prevActiveId = activeId;
+      }
       const targetYaw = Math.PI * 0.25 + store.cameraYawDelta;
       camState.angle += (targetYaw - camState.angle) * Math.min(1, dt * 7);
-      camState.lookX += (focusSim.x - camState.lookX) * Math.min(1, dt * 5);
-      camState.lookZ += (focusSim.z - camState.lookZ) * Math.min(1, dt * 5);
+      const targetLookX = focusSim.x + camState.panX;
+      const targetLookZ = focusSim.z + camState.panZ;
+      const followRate = isPanning ? 14 : 5;
+      camState.lookX += (targetLookX - camState.lookX) * Math.min(1, dt * followRate);
+      camState.lookZ += (targetLookZ - camState.lookZ) * Math.min(1, dt * followRate);
       camera.position.set(
         camState.lookX + Math.sin(camState.angle) * camState.dist * 0.72,
         camState.dist * 0.78,
@@ -738,6 +793,9 @@ export default function CottageScene() {
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointercancel', onPointerUp);
+      renderer.domElement.removeEventListener('auxclick', onAuxClick);
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       window.removeEventListener('resize', onResize);

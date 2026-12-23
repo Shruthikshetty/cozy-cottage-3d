@@ -1,7 +1,8 @@
 import { google } from '@ai-sdk/google';
-import type { LanguageModel } from 'ai';
+import { gateway, type LanguageModel } from 'ai';
+import { getCharacterConfig } from './characters.config.ts';
 
-export type SupportedProvider = 'google';
+export type SupportedProvider = 'google' | 'gateway';
 
 export interface ActiveModel {
   model: LanguageModel;
@@ -11,42 +12,60 @@ export interface ActiveModel {
 
 const DEFAULT_MODELS: Record<SupportedProvider, string> = {
   google: 'gemini-2.5-flash',
+  gateway: 'deepseek/deepseek-v4.1-flash-fast',
 };
 
-/**
- * Modular AI SDK provider factory.
- * To add another provider later (e.g. openai, anthropic, ollama):
- * 1. Install its `@ai-sdk/<provider>` package
- * 2. Add it to `SupportedProvider` and `DEFAULT_MODELS`
- * 3. Add a `case` branch in `resolveProviderModel()`
- */
-export function resolveProviderModel(): ActiveModel | null {
-  const providerRaw = (process.env.AI_PROVIDER || 'google').toLowerCase().trim();
-  const modelName = process.env.AI_MODEL?.trim() || DEFAULT_MODELS.google;
-
-  switch (providerRaw) {
-    case 'google': {
-      const apiKey =
-        process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
-      if (!apiKey) return null;
-      return {
-        model: google(modelName),
-        provider: 'google',
-        modelName,
-      };
-    }
-    default: {
-      console.warn(`[ai-provider] Unsupported AI_PROVIDER "${providerRaw}", falling back to local utility AI.`);
-      return null;
-    }
+function hasApiKey(provider: SupportedProvider): boolean {
+  if (provider === 'google') {
+    return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
   }
+  return Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
 }
 
-export function getProviderStatus() {
-  const active = resolveProviderModel();
+function createModel(provider: SupportedProvider, modelName: string): LanguageModel {
+  return provider === 'google' ? google(modelName) : gateway(modelName);
+}
+
+function resolveDesired(characterId?: string): { provider: string; modelName: string } {
+  const cfg = characterId ? getCharacterConfig(characterId) : undefined;
+  const provider = (cfg?.provider || 'google').toLowerCase().trim();
+  const defaultModel = provider in DEFAULT_MODELS ? DEFAULT_MODELS[provider as SupportedProvider] : DEFAULT_MODELS.google;
+  return {
+    provider,
+    modelName: cfg?.model?.trim() || defaultModel,
+  };
+}
+
+/**
+ * Resolves the active AI SDK model using per-character overrides from
+ * `server/characters.config.ts`. Returns `null` when the provider is
+ * unsupported or missing an API key so the caller can fall back to utility AI.
+ */
+export function resolveProviderModel(characterId?: string): ActiveModel | null {
+  const { provider, modelName } = resolveDesired(characterId);
+
+  if (provider !== 'google' && provider !== 'gateway') {
+    console.warn(
+      `[ai-provider] Unsupported provider "${provider}"${characterId ? ` for ${characterId}` : ''}, falling back to local utility AI.`
+    );
+    return null;
+  }
+
+  if (!hasApiKey(provider)) return null;
+
+  return {
+    model: createModel(provider, modelName),
+    provider,
+    modelName,
+  };
+}
+
+export function getProviderStatus(characterId?: string) {
+  const active = resolveProviderModel(characterId);
+  const desired = resolveDesired(characterId);
   return {
     aiEnabled: active !== null,
-    provider: active?.provider ?? (process.env.AI_PROVIDER || 'google'),
-    model: active?.modelName ?? (process.env.AI_MODEL || DEFAULT_MODELS.google),
+    provider: active?.provider ?? desired.provider,
+    model: active?.modelName ?? desired.modelName,
   };
 }

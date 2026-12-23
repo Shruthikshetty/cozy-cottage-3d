@@ -2,6 +2,7 @@ import { Database } from 'bun:sqlite';
 import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { CHARACTER_CONFIGS, getCharacterConfig } from './characters.config.ts';
 
 export type MessageRole = 'user' | 'assistant' | 'event';
 
@@ -28,62 +29,6 @@ export interface LongTermMemoryRow {
   importance: number;
   created_at: string;
 }
-
-export interface StarterProfile {
-  name: string;
-  personality: string;
-  shortTermMemory: string;
-  backgroundFacts: Array<{ content: string; importance: number }>;
-}
-
-export const DEFAULT_ALEX_PERSONALITY =
-  'Alex is a warm, curious, slightly playful cottage resident who loves cooking simple comfort food, watching cozy TV shows, tinkering with lamps and routines, and unwinding on the garden bench. Used to work in a busy city studio before moving to this quiet cottage with longtime friend Maya to slow down and enjoy everyday life. Friendly, concise, and observant.';
-
-export const DEFAULT_MAYA_PERSONALITY =
-  'Maya is a cheerful, creative, expressive cottage resident who loves painting, herbal tea, long bubble baths, sunny breaks outside on the garden bench, and catching up with Alex. Grew up near the coast and moved into this cozy cottage with Alex to find creative inspiration and a calmer pace. Kind, upbeat, and subtly nostalgic.';
-
-export const STARTER_PROFILES: Record<string, StarterProfile> = {
-  alex: {
-    name: 'Alex',
-    personality: DEFAULT_ALEX_PERSONALITY,
-    shortTermMemory:
-      'Recently moved into the cozy cottage with Maya to take a break from busy city life. Still unpacking routines and getting to know the house.',
-    backgroundFacts: [
-      {
-        content: 'Alex used to work long hours in a busy city design studio before moving to the cottage.',
-        importance: 4,
-      },
-      {
-        content: 'Alex moved into the cottage with longtime friend Maya to enjoy a calmer, cozier lifestyle.',
-        importance: 5,
-      },
-      {
-        content: 'Alex loves cooking comfort meals on the stove and relaxing on the sofa with a good TV show.',
-        importance: 3,
-      },
-    ],
-  },
-  maya: {
-    name: 'Maya',
-    personality: DEFAULT_MAYA_PERSONALITY,
-    shortTermMemory:
-      'Just settled into the cozy cottage alongside Alex. Excited to decorate the rooms, enjoy quiet mornings, and spend time in the garden.',
-    backgroundFacts: [
-      {
-        content: 'Maya grew up near the coast and loves painting, warm tea, and bright cozy spaces.',
-        importance: 4,
-      },
-      {
-        content: 'Maya shares the cottage with Alex and always enjoys chatting with him during the day.',
-        importance: 5,
-      },
-      {
-        content: 'Maya recharges with bubble baths, fresh air on the garden bench, and creative daydreaming.',
-        importance: 3,
-      },
-    ],
-  },
-};
 
 export function resolveDataDir(): string {
   const override = process.env.COZY_DATA_DIR?.trim();
@@ -155,7 +100,7 @@ export function ensureCharacter(
   const existing = db
     .query<CharacterRow, [string]>('SELECT * FROM characters WHERE id = ?')
     .get(id);
-  const starter = STARTER_PROFILES[id];
+  const starter = getCharacterConfig(id);
   if (existing) {
     // Non-destructive backfill for pre-existing DB rows that have no background memories yet.
     if (starter) {
@@ -189,7 +134,8 @@ export function ensureCharacter(
   }
 
   const resolvedName = name ?? starter?.name ?? id.charAt(0).toUpperCase() + id.slice(1);
-  const resolvedPersonality = defaultPersonality ?? starter?.personality ?? DEFAULT_ALEX_PERSONALITY;
+  const resolvedPersonality =
+    defaultPersonality ?? starter?.personality ?? CHARACTER_CONFIGS.alex.personality;
   const resolvedStm = starter?.shortTermMemory ?? '';
   const now = new Date().toISOString();
 
@@ -371,5 +317,7 @@ export function getMemorySnapshot(characterId: string) {
   };
 }
 
-// Seed default resident on startup.
-ensureCharacter('alex', 'Alex', DEFAULT_ALEX_PERSONALITY);
+// Seed all configured residents on startup.
+for (const cfg of Object.values(CHARACTER_CONFIGS)) {
+  ensureCharacter(cfg.id);
+}
