@@ -1,0 +1,304 @@
+import * as THREE from 'three';
+import {
+  BED_RUG_POS,
+  COLS,
+  FLOWER_BUSH_SPOTS,
+  FURN_HITBOX_HEIGHT,
+  FURN_HITBOX_SCALE,
+  HALF_C,
+  HALF_R,
+  HEMI_INTENSITY,
+  LAMP_OFF_EMISSIVE_INTENSITY,
+  LAMP_OFF_INTENSITY,
+  LAMP_ON_EMISSIVE_INTENSITY,
+  LAMP_ON_INTENSITY,
+  LIVING_RUG_POS,
+  MAILBOX_POS,
+  MARKER_INNER_RADIUS,
+  MARKER_OUTER_RADIUS,
+  ROWS,
+  SCENE_COLORS,
+  SHADOW_MAP_SIZE,
+  SUN_INTENSITY,
+  TILE_TYPE,
+  TREE_SPOTS,
+  WALL_CAP_HEIGHT,
+  WALL_HEIGHT_DEFAULT,
+  WALL_HEIGHT_FRONT,
+} from '../constants/world.ts';
+import { FURNITURE_CATALOG } from '../data/furnitureCatalog.ts';
+import { tileToWorld } from '../data/houseLayout.ts';
+import { FURNITURE_MODELS, PROP_MODELS, loadNormalizedModel, type ModelSpec } from './assetLoader.ts';
+import { createFloorTexture } from './builders.ts';
+
+export interface LampController {
+  toggle: () => void;
+  setLight: (light: THREE.PointLight | undefined, emissiveMats: THREE.MeshStandardMaterial[]) => void;
+}
+
+export interface WorldRefs {
+  clickableFloors: THREE.Mesh[];
+  clickableFurn: THREE.Mesh[];
+  marker: THREE.Mesh;
+  lamp: LampController;
+  dispose: () => void;
+}
+
+export function buildWorld(
+  scene: THREE.Scene,
+  grid: number[][],
+  isDisposed: () => boolean
+): WorldRefs {
+  const disposableGeometries: THREE.BufferGeometry[] = [];
+  const disposableMaterials: THREE.Material[] = [];
+  const disposableTextures: THREE.Texture[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(geo: T): T => {
+    disposableGeometries.push(geo);
+    return geo;
+  };
+  const trackMat = <T extends THREE.Material>(mat: T): T => {
+    disposableMaterials.push(mat);
+    return mat;
+  };
+  const trackTex = <T extends THREE.Texture>(tex: T): T => {
+    disposableTextures.push(tex);
+    return tex;
+  };
+
+  const mountModel = (
+    targetGroup: THREE.Group,
+    spec: ModelSpec,
+    onLoaded?: (res: Awaited<ReturnType<typeof loadNormalizedModel>>) => void
+  ) => {
+    void loadNormalizedModel(spec)
+      .then((res) => {
+        if (isDisposed()) return;
+        targetGroup.add(res.group);
+        onLoaded?.(res);
+      })
+      .catch((err) => {
+        console.error(`Failed to load GLB (${spec.url}):`, err);
+      });
+  };
+
+  const hemi = new THREE.HemisphereLight(
+    SCENE_COLORS.hemiSky,
+    SCENE_COLORS.hemiGround,
+    HEMI_INTENSITY
+  );
+  const sun = new THREE.DirectionalLight(SCENE_COLORS.sun, SUN_INTENSITY);
+  sun.position.set(11, 19, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+  sun.shadow.camera.near = 2;
+  sun.shadow.camera.far = 45;
+  sun.shadow.camera.left = -16;
+  sun.shadow.camera.right = 16;
+  sun.shadow.camera.top = 16;
+  sun.shadow.camera.bottom = -16;
+  sun.shadow.bias = -0.0005;
+  scene.add(hemi, sun);
+
+  const apron = new THREE.Mesh(
+    trackGeo(new THREE.PlaneGeometry(80, 80)),
+    trackMat(new THREE.MeshStandardMaterial({ color: SCENE_COLORS.apron, roughness: 0.95 }))
+  );
+  apron.rotation.x = -Math.PI / 2;
+  apron.position.y = -0.065;
+  apron.receiveShadow = true;
+  scene.add(apron);
+
+  const woodTex = trackTex(createFloorTexture('wood'));
+  const kitchenTex = trackTex(createFloorTexture('kitchen'));
+  const stoneTex = trackTex(createFloorTexture('stone'));
+
+  const floorMats: Record<number, THREE.MeshStandardMaterial> = {
+    [TILE_TYPE.wood]: trackMat(new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 })),
+    [TILE_TYPE.kitchen]: trackMat(
+      new THREE.MeshStandardMaterial({ map: kitchenTex, roughness: 0.5 })
+    ),
+    [TILE_TYPE.stone]: trackMat(
+      new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.85 })
+    ),
+  };
+  const grassLight = trackMat(
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassLight, roughness: 0.92 })
+  );
+  const grassDark = trackMat(
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassDark, roughness: 0.92 })
+  );
+  const wallSideMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallSide, roughness: 0.82 })
+  );
+  const wallCapMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallCap, roughness: 0.85 })
+  );
+
+  const clickableFloors: THREE.Mesh[] = [];
+  const bathTileCoords: Array<{ x: number; z: number }> = [];
+  const floorGeo = trackGeo(new THREE.BoxGeometry(1, 0.08, 1));
+  const frontWallGeo = trackGeo(new THREE.BoxGeometry(1, WALL_HEIGHT_FRONT, 1));
+  const tallWallGeo = trackGeo(new THREE.BoxGeometry(1, WALL_HEIGHT_DEFAULT, 1));
+  const wallCapGeo = trackGeo(new THREE.BoxGeometry(1.01, WALL_CAP_HEIGHT, 1.01));
+
+  for (let r = 0; r < ROWS; r++) {
+    for (let c = 0; c < COLS; c++) {
+      const pos = tileToWorld(c, r);
+      const t = grid[r][c];
+      if (t === TILE_TYPE.wall) {
+        const isFront = r === 11;
+        const h = isFront ? WALL_HEIGHT_FRONT : WALL_HEIGHT_DEFAULT;
+        const wall = new THREE.Mesh(isFront ? frontWallGeo : tallWallGeo, wallSideMat);
+        wall.position.set(pos.x, h / 2, pos.z);
+        wall.castShadow = true;
+        wall.receiveShadow = true;
+        scene.add(wall);
+
+        const cap = new THREE.Mesh(wallCapGeo, wallCapMat);
+        cap.position.set(pos.x, h + 0.04, pos.z);
+        cap.castShadow = true;
+        cap.receiveShadow = true;
+        scene.add(cap);
+      } else {
+        const mat =
+          t === TILE_TYPE.grass
+            ? (r + c) % 2 === 0
+              ? grassLight
+              : grassDark
+            : (floorMats[t] ?? grassLight);
+        const tile = new THREE.Mesh(floorGeo, mat);
+        tile.position.set(pos.x, t === TILE_TYPE.grass ? -0.02 : 0.01, pos.z);
+        tile.receiveShadow = true;
+        if (t === TILE_TYPE.bathroom) {
+          tile.visible = false;
+          bathTileCoords.push({ x: pos.x, z: pos.z });
+        }
+        tile.userData = { col: c, row: r };
+        scene.add(tile);
+        clickableFloors.push(tile);
+      }
+    }
+  }
+
+  if (bathTileCoords.length > 0) {
+    void loadNormalizedModel(PROP_MODELS.bathTile)
+      .then((res) => {
+        if (isDisposed()) return;
+        for (const { x, z } of bathTileCoords) {
+          const tileModel = res.group.clone(true);
+          tileModel.position.set(x, 0.052, z);
+          scene.add(tileModel);
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load bathroom_floor.glb:', err);
+      });
+  }
+
+  const livingRugGroup = new THREE.Group();
+  livingRugGroup.position.set(...LIVING_RUG_POS);
+  scene.add(livingRugGroup);
+  mountModel(livingRugGroup, PROP_MODELS.livingRug);
+
+  const bedRugGroup = new THREE.Group();
+  bedRugGroup.position.set(...BED_RUG_POS);
+  scene.add(bedRugGroup);
+  mountModel(bedRugGroup, PROP_MODELS.bedRug);
+
+  const mailbox = new THREE.Group();
+  mailbox.position.set(...MAILBOX_POS);
+  scene.add(mailbox);
+  mountModel(mailbox, PROP_MODELS.mailbox);
+
+  for (const [fx, fz] of FLOWER_BUSH_SPOTS) {
+    const bushGroup = new THREE.Group();
+    bushGroup.position.set(fx, 0.02, fz);
+    scene.add(bushGroup);
+    mountModel(bushGroup, PROP_MODELS.flowerBush);
+  }
+
+  const clickableFurn: THREE.Mesh[] = [];
+  const hiddenHitMat = trackMat(new THREE.MeshBasicMaterial({ visible: false }));
+  let lampOn = true;
+  let lampLight: THREE.PointLight | undefined;
+  let lampEmissiveMats: THREE.MeshStandardMaterial[] = [];
+
+  const lamp: LampController = {
+    setLight(light, emissiveMats) {
+      lampLight = light;
+      lampEmissiveMats = emissiveMats;
+      if (lampLight) lampLight.intensity = lampOn ? LAMP_ON_INTENSITY : LAMP_OFF_INTENSITY;
+    },
+    toggle() {
+      lampOn = !lampOn;
+      if (lampLight) lampLight.intensity = lampOn ? LAMP_ON_INTENSITY : LAMP_OFF_INTENSITY;
+      for (const mat of lampEmissiveMats) {
+        mat.emissiveIntensity = lampOn ? LAMP_ON_EMISSIVE_INTENSITY : LAMP_OFF_EMISSIVE_INTENSITY;
+      }
+    },
+  };
+
+  for (const obj of FURNITURE_CATALOG) {
+    const cx = obj.col + obj.w / 2 - HALF_C;
+    const cz = obj.row + obj.h / 2 - HALF_R;
+    const furnGroup = new THREE.Group();
+    furnGroup.position.set(cx, 0.05, cz);
+    furnGroup.userData = { obj };
+    scene.add(furnGroup);
+
+    const modelSpec = FURNITURE_MODELS[obj.id];
+    if (modelSpec) {
+      mountModel(furnGroup, modelSpec, (res) => {
+        if (obj.id === 'lamp') {
+          lamp.setLight(res.lampLight, res.emissiveMaterials);
+        }
+      });
+    }
+
+    const hitBox = new THREE.Mesh(
+      trackGeo(new THREE.BoxGeometry(obj.w * FURN_HITBOX_SCALE, FURN_HITBOX_HEIGHT, obj.h * FURN_HITBOX_SCALE)),
+      hiddenHitMat
+    );
+    hitBox.position.set(cx, 0.7, cz);
+    hitBox.userData = { obj, group: furnGroup };
+    scene.add(hitBox);
+    clickableFurn.push(hitBox);
+  }
+
+  TREE_SPOTS.forEach((t, i) => {
+    const p = tileToWorld(t.col, t.row);
+    const scale = 0.92 + (i % 3) * 0.12;
+    const tree = new THREE.Group();
+    tree.scale.setScalar(scale);
+    tree.position.set(p.x, 0.02, p.z);
+    scene.add(tree);
+    mountModel(tree, {
+      ...PROP_MODELS.tree,
+      rotationY: (i * 1.1) % (Math.PI * 2),
+    });
+  });
+
+  const marker = new THREE.Mesh(
+    trackGeo(new THREE.RingGeometry(MARKER_INNER_RADIUS, MARKER_OUTER_RADIUS, 24)),
+    trackMat(
+      new THREE.MeshBasicMaterial({
+        color: SCENE_COLORS.marker,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+      })
+    )
+  );
+  marker.rotation.x = -Math.PI / 2;
+  marker.position.y = 0.06;
+  scene.add(marker);
+
+  const dispose = () => {
+    for (const geo of disposableGeometries) geo.dispose();
+    for (const mat of disposableMaterials) mat.dispose();
+    for (const tex of disposableTextures) tex.dispose();
+  };
+
+  return { clickableFloors, clickableFurn, marker, lamp, dispose };
+}

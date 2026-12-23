@@ -1,3 +1,4 @@
+import { PATH_COLLISION_RADIUS } from '../constants/game.ts';
 import { COLS, ROWS, tileToWorld, worldToTile, type WorldPoint } from '../data/houseLayout.ts';
 
 interface PathNode {
@@ -72,7 +73,7 @@ export function findPath(
 }
 
 export function canStandAt(blocked: boolean[][], wx: number, wz: number): boolean {
-  const rad = 0.28;
+  const rad = PATH_COLLISION_RADIUS;
   const corners: ReadonlyArray<readonly [number, number]> = [
     [wx - rad, wz - rad],
     [wx + rad, wz - rad],

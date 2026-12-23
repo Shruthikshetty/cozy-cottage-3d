@@ -1,16 +1,11 @@
 import { create } from 'zustand';
-import { FEMALE_OUTFITS, OUTFITS } from '../data/furnitureCatalog.ts';
+import { DEFAULT_DAY, DEFAULT_TIME_MINUTES, type SimSpeed } from '../../shared/constants.ts';
+import type { ActionId, CharacterId, Needs } from '../../shared/domain.ts';
+import { CHARACTER_LIST, CHARACTER_REGISTRY } from '../../shared/characters.ts';
+import { MAX_LOG_ENTRIES, type LogKind } from '../constants/index.ts';
+import { OUTFITS_BY_VARIANT } from '../data/furnitureCatalog.ts';
 
-export type CharacterId = 'alex' | 'maya';
-
-export interface Needs {
-  energy: number;
-  hunger: number;
-  fun: number;
-  hygiene: number;
-}
-
-export type LogKind = 'think' | 'chat' | 'reply' | 'memory' | 'social';
+export type { CharacterId, LogKind, Needs };
 
 export interface LogEntry {
   id: number;
@@ -18,7 +13,7 @@ export interface LogEntry {
   kind: LogKind;
   characterId?: CharacterId;
   source?: string;
-  actionId?: string | null;
+  actionId?: ActionId | string | null;
   text: string;
 }
 
@@ -29,13 +24,13 @@ export interface CharacterHudState {
   statusText: string;
   thoughtText: string | null;
   needs: Needs;
-  pendingActionId: string | null;
+  pendingActionId: ActionId | null;
 }
 
 export interface GameState {
   day: number;
   timeMinutes: number;
-  speed: 0 | 1 | 2;
+  speed: SimSpeed;
   muted: boolean;
   cameraYawDelta: number;
   hoverHint: string | null;
@@ -47,7 +42,7 @@ export interface GameState {
   activeCharacterId: CharacterId;
   characters: Record<CharacterId, CharacterHudState>;
 
-  setSpeed: (speed: 0 | 1 | 2) => void;
+  setSpeed: (speed: SimSpeed) => void;
   toggleMute: () => void;
   toggleAi: () => void;
   toggleLogs: () => void;
@@ -55,8 +50,8 @@ export interface GameState {
   addLog: (entry: Omit<LogEntry, 'id' | 'time'>) => void;
   clearLogs: () => void;
   setThought: (text: string | null, characterId?: CharacterId) => void;
-  queueAction: (actionId: string | null, characterId?: CharacterId) => void;
-  consumeQueuedAction: (characterId: CharacterId) => string | null;
+  queueAction: (actionId: ActionId | null, characterId?: CharacterId) => void;
+  consumeQueuedAction: (characterId: CharacterId) => ActionId | null;
   setChatBusy: (busy: boolean) => void;
   cycleOutfit: (characterId?: CharacterId) => void;
   rotateCamera: (delta: number) => void;
@@ -67,9 +62,25 @@ export interface GameState {
   ) => void;
 }
 
+function createInitialCharacters(): Record<CharacterId, CharacterHudState> {
+  const map = {} as Record<CharacterId, CharacterHudState>;
+  for (const meta of CHARACTER_LIST) {
+    map[meta.id] = {
+      id: meta.id,
+      name: meta.name,
+      outfitIdx: 0,
+      statusText: 'AI Mode — autonomous',
+      thoughtText: null,
+      needs: { ...meta.initialNeeds },
+      pendingActionId: null,
+    };
+  }
+  return map;
+}
+
 export const useGameStore = create<GameState>((set, get) => ({
-  day: 1,
-  timeMinutes: 9 * 60,
+  day: DEFAULT_DAY,
+  timeMinutes: DEFAULT_TIME_MINUTES,
   speed: 1,
   muted: false,
   cameraYawDelta: 0,
@@ -79,27 +90,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   logsOpen: false,
   logs: [],
 
-  activeCharacterId: 'alex',
-  characters: {
-    alex: {
-      id: 'alex',
-      name: 'Alex',
-      outfitIdx: 0,
-      statusText: 'AI Mode — autonomous',
-      thoughtText: null,
-      needs: { energy: 85, hunger: 80, fun: 75, hygiene: 90 },
-      pendingActionId: null,
-    },
-    maya: {
-      id: 'maya',
-      name: 'Maya',
-      outfitIdx: 0,
-      statusText: 'AI Mode — autonomous',
-      thoughtText: null,
-      needs: { energy: 82, hunger: 76, fun: 84, hygiene: 88 },
-      pendingActionId: null,
-    },
-  },
+  activeCharacterId: CHARACTER_LIST[0].id,
+  characters: createInitialCharacters(),
 
   setSpeed: (speed) => set({ speed }),
   toggleMute: () => set((s) => ({ muted: !s.muted })),
@@ -109,9 +101,17 @@ export const useGameStore = create<GameState>((set, get) => ({
   addLog: (entry) =>
     set((s) => {
       const now = new Date();
-      const time = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      const next: LogEntry = { ...entry, id: Date.now() + Math.floor(Math.random() * 1000), time };
-      return { logs: [next, ...s.logs].slice(0, 80) };
+      const time = now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const next: LogEntry = {
+        ...entry,
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        time,
+      };
+      return { logs: [next, ...s.logs].slice(0, MAX_LOG_ENTRIES) };
     }),
   clearLogs: () => set({ logs: [] }),
   setThought: (thoughtText, characterId) =>
@@ -150,7 +150,8 @@ export const useGameStore = create<GameState>((set, get) => ({
   cycleOutfit: (characterId) =>
     set((s) => {
       const id = characterId ?? s.activeCharacterId;
-      const listLen = id === 'maya' ? FEMALE_OUTFITS.length : OUTFITS.length;
+      const variant = CHARACTER_REGISTRY[id].variant;
+      const listLen = OUTFITS_BY_VARIANT[variant].length;
       return {
         characters: {
           ...s.characters,

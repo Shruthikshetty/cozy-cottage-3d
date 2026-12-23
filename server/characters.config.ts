@@ -1,23 +1,6 @@
-import type { SupportedProvider } from "./provider.ts";
+import type { CharacterBackgroundFact, CharacterConfig, SupportedProvider } from "./types.ts";
 
-export type { SupportedProvider };
-
-export interface CharacterBackgroundFact {
-  content: string;
-  importance: number;
-}
-
-export interface CharacterConfig {
-  id: string;
-  name: string;
-  /** Optional AI provider override for this character (defaults to 'google'). */
-  provider?: SupportedProvider;
-  /** Optional model override for this character (defaults to the provider's default model). */
-  model?: string;
-  personality: string;
-  shortTermMemory: string;
-  backgroundFacts: CharacterBackgroundFact[];
-}
+export type { CharacterBackgroundFact, CharacterConfig, SupportedProvider };
 
 /**
  * Single place to configure every resident's AI provider, model, personality, and backstory.

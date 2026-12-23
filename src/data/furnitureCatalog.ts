@@ -1,3 +1,6 @@
+import type { ActionId, Needs } from '../../shared/domain.ts';
+import type { OutfitSetId } from '../../shared/characters.ts';
+
 export interface Outfit {
   shirt: number;
   pants: number;
@@ -11,15 +14,10 @@ export interface GridPoint {
   row: number;
 }
 
-export interface NeedsEffect {
-  energy?: number;
-  hunger?: number;
-  fun?: number;
-  hygiene?: number;
-}
+export type NeedsEffect = Partial<Needs>;
 
 export interface FurnitureItem {
-  id: string;
+  id: ActionId;
   name: string;
   actionLabel: string;
   col: number;
@@ -51,6 +49,11 @@ export const FEMALE_OUTFITS: Outfit[] = [
   { shirt: 0xfbbf24, pants: 0x475569, hair: 0x27272a, skin: 0xd99b6c, name: 'Honey Glow' },
   { shirt: 0x38bdf8, pants: 0x1e3a5f, hair: 0x92400e, skin: 0xf5cfa0, name: 'Sky Soft' },
 ];
+
+export const OUTFITS_BY_VARIANT: Readonly<Record<OutfitSetId, Outfit[]>> = {
+  male: OUTFITS,
+  female: FEMALE_OUTFITS,
+};
 
 export const FURNITURE_CATALOG: FurnitureItem[] = [
   { id: 'bed', name: 'Cozy Bed', actionLabel: 'Sleep (+Energy)', col: 3, row: 2, w: 2, h: 2, interactSpot: { col: 5, row: 3 }, effect: { energy: 24 }, duration: 5.0, statusText: 'Sleeping soundly...', bubble: 'Zzz...' },

@@ -1,20 +1,22 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { ActionId } from '../../shared/domain.ts';
+import { LAMP_LIGHT_DISTANCE, LAMP_ON_INTENSITY } from '../constants/world.ts';
 
-import bathroomFloorUrl from '../assests/bathroom_floor.glb?url';
-import bedUrl from '../assests/bed.glb?url';
-import floorLampUrl from '../assests/floor_lamp.glb?url';
-import fridgeUrl from '../assests/fridge.glb?url';
-import kitchenStoveUrl from '../assests/kitchen_stove.glb?url';
-import rugUrl from '../assests/kuuma_ye_rug_by_kristiina_lassus.glb?url';
-import flowerBushUrl from '../assests/lowpoly_flower_bushes.glb?url';
-import mailboxUrl from '../assests/mailbox_lp.glb?url';
-import bathtubUrl from '../assests/photorealistic_bathtub.glb?url';
-import sofaUrl from '../assests/sofa.glb?url';
-import treeUrl from '../assests/tree.glb?url';
-import tvUrl from '../assests/tv.glb?url';
-import wardrobeUrl from '../assests/wardrobe.glb?url';
-import benchUrl from '../assests/wooden_bench.glb?url';
+import bathroomFloorUrl from '../assets/bathroom_floor.glb?url';
+import bedUrl from '../assets/bed.glb?url';
+import floorLampUrl from '../assets/floor_lamp.glb?url';
+import fridgeUrl from '../assets/fridge.glb?url';
+import kitchenStoveUrl from '../assets/kitchen_stove.glb?url';
+import rugUrl from '../assets/kuuma_ye_rug_by_kristiina_lassus.glb?url';
+import flowerBushUrl from '../assets/lowpoly_flower_bushes.glb?url';
+import mailboxUrl from '../assets/mailbox_lp.glb?url';
+import bathtubUrl from '../assets/photorealistic_bathtub.glb?url';
+import sofaUrl from '../assets/sofa.glb?url';
+import treeUrl from '../assets/tree.glb?url';
+import tvUrl from '../assets/tv.glb?url';
+import wardrobeUrl from '../assets/wardrobe.glb?url';
+import benchUrl from '../assets/wooden_bench.glb?url';
 
 export type FitMode = 'contain' | 'cover' | 'stretch';
 
@@ -40,7 +42,7 @@ export interface ModelSpec {
  * Note: `psx_style_brick_wall.glb` is intentionally excluded from modular wall
  * tiles because it is a multi-mesh showcase scene (corner brick diorama).
  */
-export const FURNITURE_MODELS: Record<string, ModelSpec> = {
+export const FURNITURE_MODELS: Record<ActionId, ModelSpec> = {
   bed: {
     url: bedUrl,
     targetSize: [2.6, 2.0, 2.6],
@@ -228,7 +230,7 @@ export async function loadNormalizedModel(spec: ModelSpec): Promise<LoadedModelR
   let lampLight: THREE.PointLight | undefined;
   if (spec.isLamp) {
     const finalBox = new THREE.Box3().setFromObject(wrapper);
-    lampLight = new THREE.PointLight(0xffd27d, 1.35, 5.2);
+    lampLight = new THREE.PointLight(0xffd27d, LAMP_ON_INTENSITY, LAMP_LIGHT_DISTANCE);
     lampLight.position.set(0, Math.max(0.9, finalBox.max.y * 0.85), 0);
     wrapper.add(lampLight);
   }

@@ -1,206 +1,34 @@
 import { generateText, Output } from 'ai';
 import { z } from 'zod';
+import { MAX_CHAT_SAY_CHARS, MAX_DECISION_SAY_CHARS } from '../shared/constants.ts';
 import {
-  addMessage,
-  applyCompression,
-  ensureCharacter,
-  getAllMessagesForCompression,
-  getMessageCount,
-  getRecentMessages,
-  searchLongTermMemories,
-} from './db.ts';
-import { CHARACTER_CONFIGS, getCharacterConfig } from './characters.config.ts';
+  ACTION_IDS,
+  pickUtilityAction,
+  type ActionId,
+  type ChatResponse,
+  type DecideResponse,
+  type Needs,
+} from '../shared/domain.ts';
+import { addMessage } from './db/index.ts';
+import { HISTORY_THRESHOLD, buildMemoryBlock, maybeCompressMemory } from './memoryService.ts';
+import { buildChatPrompt, buildDecisionPrompt, type TurnContext } from './prompts.ts';
 import { resolveProviderModel } from './provider.ts';
 
-export const ACTION_IDS = [
-  'bed',
-  'lamp',
-  'wardrobe',
-  'bathtub',
-  'tv',
-  'sofa',
-  'fridge',
-  'stove',
-  'bench',
-] as const;
-
-export type ActionId = (typeof ACTION_IDS)[number];
-
-export interface NeedsState {
-  energy: number;
-  hunger: number;
-  fun: number;
-  hygiene: number;
-}
-
-export interface TurnContext {
-  characterId: string;
-  day: number;
-  timeMinutes: number;
-  needs: NeedsState;
-}
-
-export const HISTORY_THRESHOLD = 24;
-const KEEP_RECENT_MESSAGES = 8;
-const MAX_SHORT_TERM_CHARS = 1200;
-const MAX_PERSONALITY_CHARS = 900;
+export { ACTION_IDS, HISTORY_THRESHOLD, maybeCompressMemory, pickUtilityAction };
+export type { ActionId, TurnContext };
+export type NeedsState = Needs;
 
 const decisionSchema = z.object({
   actionId: z.enum(ACTION_IDS).nullable(),
-  say: z.string().max(120),
+  say: z.string().max(MAX_DECISION_SAY_CHARS),
 });
 
 const chatSchema = z.object({
-  say: z.string().max(160),
+  say: z.string().max(MAX_CHAT_SAY_CHARS),
   actionId: z.enum(ACTION_IDS).nullable().optional(),
 });
 
-const compressionSchema = z.object({
-  shortTermMemory: z.string().max(MAX_SHORT_TERM_CHARS),
-  personality: z.string().max(MAX_PERSONALITY_CHARS),
-  longTermFacts: z
-    .array(
-      z.object({
-        content: z.string().max(220),
-        importance: z.number().min(1).max(5).optional(),
-      })
-    )
-    .max(5),
-});
-
-function formatClock(timeMinutes: number): string {
-  const total = Math.floor(timeMinutes);
-  const h24 = Math.floor(total / 60) % 24;
-  const m = total % 60;
-  return `${String(h24).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-function capText(text: string, maxLen: number): string {
-  const clean = text.trim();
-  if (clean.length <= maxLen) return clean;
-  return `${clean.slice(0, maxLen - 1).trimEnd()}…`;
-}
-
-/**
- * Zero-token fallback utility selector so Alex always stays alive even without an API key.
- */
-export function pickUtilityAction(needs: NeedsState): { actionId: ActionId; say: string } {
-  const entries: Array<{ key: keyof NeedsState; val: number; actionId: ActionId; say: string }> = [
-    { key: 'hunger', val: needs.hunger, actionId: needs.hunger < 45 ? 'stove' : 'fridge', say: 'Time for a bite!' },
-    { key: 'energy', val: needs.energy, actionId: needs.energy < 50 ? 'bed' : 'sofa', say: 'Could use a quick rest.' },
-    { key: 'hygiene', val: needs.hygiene, actionId: 'bathtub', say: 'A warm bath sounds nice.' },
-    { key: 'fun', val: needs.fun, actionId: needs.fun < 40 ? 'tv' : 'bench', say: 'Taking a little break.' },
-  ];
-  entries.sort((a, b) => a.val - b.val);
-  return { actionId: entries[0].actionId, say: entries[0].say };
-}
-
-function buildCompactStateLine(ctx: TurnContext): string {
-  const { energy, hunger, fun, hygiene } = ctx.needs;
-  return `D${ctx.day} ${formatClock(ctx.timeMinutes)} | e:${Math.round(energy)} h:${Math.round(hunger)} f:${Math.round(fun)} y:${Math.round(hygiene)} | ids:${ACTION_IDS.join(',')}`;
-}
-
-function ensureResident(characterId: string) {
-  const cfg = getCharacterConfig(characterId);
-  return ensureCharacter(characterId, cfg?.name, cfg?.personality);
-}
-
-function buildHousematesLine(characterId: string): string {
-  const others = Object.values(CHARACTER_CONFIGS)
-    .filter((c) => c.id !== characterId)
-    .map((p) => `${p.name} (lives with you in the cottage; ${p.shortTermMemory})`);
-  return others.length > 0 ? others.join(' | ') : '(none)';
-}
-
-function buildMemoryBlock(characterId: string, query: string) {
-  const char = ensureResident(characterId);
-  const rag = searchLongTermMemories(characterId, query, 3);
-  const recent = getRecentMessages(characterId, 6);
-
-  return {
-    char,
-    ragText: rag.length > 0 ? rag.map((r) => `- ${r.content}`).join('\n') : '(none)',
-    recentText:
-      recent.length > 0
-        ? recent.map((m) => `${m.role[0]}:${m.content}`).join('\n')
-        : '(none)',
-  };
-}
-
-export async function maybeCompressMemory(characterId: string): Promise<boolean> {
-  const count = getMessageCount(characterId);
-  if (count < HISTORY_THRESHOLD) return false;
-
-  const toArchive = getAllMessagesForCompression(characterId, KEEP_RECENT_MESSAGES);
-  if (toArchive.length === 0) return false;
-
-  const char = ensureResident(characterId);
-  const active = resolveProviderModel(characterId);
-  const archivedIds = toArchive.map((m) => m.id);
-  const transcript = toArchive.map((m) => `${m.role}: ${m.content}`).join('\n');
-
-  if (!active) {
-    // Offline fallback: simple truncated summary so buffer never grows unbounded.
-    const merged = capText(
-      [char.short_term_memory, ...toArchive.slice(-4).map((m) => `${m.role}: ${m.content}`)]
-        .filter(Boolean)
-        .join(' | '),
-      MAX_SHORT_TERM_CHARS
-    );
-    applyCompression({
-      characterId,
-      shortTermMemory: merged,
-      personality: char.personality,
-      archivedIds,
-      longTermFacts: toArchive
-        .filter((m) => m.role === 'user')
-        .slice(-2)
-        .map((m) => ({ content: m.content.slice(0, 180), importance: 3 })),
-    });
-    return true;
-  }
-
-  try {
-    const { output: object } = await generateText({
-      model: active.model,
-      output: Output.object({ schema: compressionSchema }),
-      maxRetries: 1,
-      prompt: [
-        'Compress memory and update personality for a cozy 3D cottage sim character.',
-        `Name: ${char.name}`,
-        `Current personality (keep under ${MAX_PERSONALITY_CHARS} chars; only edit if habits/mood/preferences shifted):`,
-        char.personality,
-        `Current short-term memory (keep under ${MAX_SHORT_TERM_CHARS} chars):`,
-        char.short_term_memory || '(empty)',
-        'Older messages to archive:',
-        transcript,
-        'Output:',
-        '- shortTermMemory: concise updated rolling summary',
-        '- personality: updated persona under cap',
-        '- longTermFacts: up to 5 durable facts overflowing from STM worth saving in long-term RAG SQL',
-      ].join('\n'),
-    });
-
-    applyCompression({
-      characterId,
-      shortTermMemory: capText(object.shortTermMemory, MAX_SHORT_TERM_CHARS),
-      personality: capText(object.personality, MAX_PERSONALITY_CHARS),
-      archivedIds,
-      longTermFacts: object.longTermFacts,
-    });
-    return true;
-  } catch (err) {
-    console.warn('[memory] Compression call failed, will retry next threshold:', err);
-    return false;
-  }
-}
-
-export async function decideNextAction(ctx: TurnContext): Promise<{
-  actionId: ActionId;
-  say: string;
-  source: 'ai' | 'utility';
-  compressed: boolean;
-}> {
+export async function decideNextAction(ctx: TurnContext): Promise<DecideResponse> {
   const active = resolveProviderModel(ctx.characterId);
   if (!active) {
     const pick = pickUtilityAction(ctx.needs);
@@ -219,15 +47,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<{
       model: active.model,
       output: Output.object({ schema: decisionSchema }),
       maxRetries: 1,
-      prompt: [
-        `You are ${char.name} in a cozy 3D cottage. Pick ONE next action id and a very short thought (<= 10 words). Prioritize any need below 45 (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub).`,
-        `Housemates: ${buildHousematesLine(ctx.characterId)}`,
-        `Persona: ${char.personality}`,
-        `STM: ${char.short_term_memory || '(empty)'}`,
-        `LTM:\n${ragText}`,
-        `Recent:\n${recentText}`,
-        `State: ${buildCompactStateLine(ctx)}`,
-      ].join('\n'),
+      prompt: buildDecisionPrompt(char, ctx, ragText, recentText),
     });
 
     const chosen = object.actionId ?? pickUtilityAction(ctx.needs).actionId;
@@ -246,12 +66,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<{
 
 export async function chatWithResident(
   ctx: TurnContext & { message: string }
-): Promise<{
-  say: string;
-  actionId: ActionId | null;
-  source: 'ai' | 'utility';
-  compressed: boolean;
-}> {
+): Promise<ChatResponse> {
   const userText = ctx.message.trim();
   addMessage(ctx.characterId, 'user', userText);
 
@@ -271,16 +86,7 @@ export async function chatWithResident(
       model: active.model,
       output: Output.object({ schema: chatSchema }),
       maxRetries: 1,
-      prompt: [
-        `You are ${char.name} in a cozy 3D cottage. Reply warmly in 1 short sentence. Set actionId only if the user asks you to do something or it fits naturally; otherwise null.`,
-        `Housemates: ${buildHousematesLine(ctx.characterId)}`,
-        `Persona: ${char.personality}`,
-        `STM: ${char.short_term_memory || '(empty)'}`,
-        `LTM:\n${ragText}`,
-        `Recent:\n${recentText}`,
-        `State: ${buildCompactStateLine(ctx)}`,
-        `User: ${userText}`,
-      ].join('\n'),
+      prompt: buildChatPrompt(char, ctx, ragText, recentText, userText),
     });
 
     const say = object.say.trim() || 'Okay!';

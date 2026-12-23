@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "server": "bun run server/index.ts",
-    "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
+    "typecheck:client": "tsc --noEmit",
+    "typecheck:server": "tsc -p server/tsconfig.json --noEmit",
+    "typecheck": "bun run typecheck:client && bun run typecheck:server",
+    "build": "bun run typecheck && vite build",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,59 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useGameStore, type CharacterId, type LogKind } from '../store/useGameStore.ts';
-
-interface MemorySnapshot {
-  dbPath?: string;
-  historyThreshold?: number;
-  messageCount?: number;
-  provider?: string;
-  model?: string;
-  aiEnabled?: boolean;
-  character?: {
-    id: string;
-    name: string;
-    personality: string;
-    short_term_memory: string;
-    updated_at: string;
-  };
-  longTermMemories?: Array<{
-    id: number;
-    content: string;
-    importance: number;
-    created_at: string;
-  }>;
-}
-
-type PanelFilter = 'both' | CharacterId;
-
-const BADGE_CLASS: Record<LogKind, string> = {
-  think: 'bg-emerald-500/20 text-emerald-300',
-  chat: 'bg-sky-500/20 text-sky-300',
-  reply: 'bg-violet-500/20 text-violet-300',
-  memory: 'bg-amber-500/20 text-amber-300',
-  social: 'bg-pink-500/20 text-pink-300',
-};
-
-const FILTER_OPTIONS: ReadonlyArray<{ id: PanelFilter; label: string }> = [
-  { id: 'both', label: 'Both' },
-  { id: 'alex', label: 'Alex' },
-  { id: 'maya', label: 'Maya' },
-];
+import { CHARACTER_LIST, getCharacterAccent } from '../../shared/characters.ts';
+import { HISTORY_THRESHOLD } from '../../shared/constants.ts';
+import type { CharacterId, MemorySnapshot } from '../../shared/domain.ts';
+import { BADGE_CLASS, LOG_FILTER_OPTIONS, type PanelFilter } from '../constants/ui.ts';
+import { fetchMemorySnapshot } from '../game/aiClient.ts';
+import { useGameStore } from '../store/useGameStore.ts';
 
 function MemoryCard({ snapshot, id }: { snapshot: MemorySnapshot; id: CharacterId }) {
-  const isMaya = id === 'maya';
-  const accentText = isMaya ? 'text-pink-300' : 'text-emerald-300';
-  const borderClass = isMaya ? 'border-pink-500/30' : 'border-emerald-500/30';
+  const accent = getCharacterAccent(id);
 
   if (!snapshot.character) return null;
 
   return (
-    <div className={`space-y-2 rounded-2xl border ${borderClass} bg-slate-900/60 p-2.5`}>
+    <div className={`space-y-2 rounded-2xl border ${accent.border} bg-slate-900/60 p-2.5`}>
       <div className="flex items-center justify-between gap-2">
-        <span className={`font-bold text-xs ${accentText}`}>{snapshot.character.name}</span>
+        <span className={`font-bold text-xs ${accent.text}`}>{snapshot.character.name}</span>
         <div className="flex items-center gap-2 text-[10px] text-slate-400">
           <span>
             Buffer: <strong className="text-slate-100">{snapshot.messageCount ?? 0}</strong> /{' '}
-            {snapshot.historyThreshold ?? 24}
+            {snapshot.historyThreshold ?? HISTORY_THRESHOLD}
           </span>
           <span>
             {snapshot.aiEnabled ? `${snapshot.provider} · ${snapshot.model}` : 'utility fallback'}
@@ -62,7 +27,7 @@ function MemoryCard({ snapshot, id }: { snapshot: MemorySnapshot; id: CharacterI
       </div>
 
       <div className="bg-slate-800/80 border border-slate-700 rounded-xl p-2.5 space-y-1">
-        <div className={`font-semibold ${accentText}`}>Personality</div>
+        <div className={`font-semibold ${accent.text}`}>Personality</div>
         <p className="text-slate-200 whitespace-pre-wrap leading-relaxed">
           {snapshot.character.personality}
         </p>
@@ -94,7 +59,10 @@ function MemoryCard({ snapshot, id }: { snapshot: MemorySnapshot; id: CharacterI
 }
 
 export default function LogsPanel() {
-  const { logsOpen, toggleLogs, logs, clearLogs } = useGameStore();
+  const logsOpen = useGameStore((s) => s.logsOpen);
+  const toggleLogs = useGameStore((s) => s.toggleLogs);
+  const logs = useGameStore((s) => s.logs);
+  const clearLogs = useGameStore((s) => s.clearLogs);
   const [tab, setTab] = useState<'feed' | 'memory'>('feed');
   const [filter, setFilter] = useState<PanelFilter>('both');
   const [snapshots, setSnapshots] = useState<Partial<Record<CharacterId, MemorySnapshot>>>({});
@@ -104,14 +72,11 @@ export default function LogsPanel() {
   const loadMemory = useCallback(async (target: PanelFilter) => {
     setLoading(true);
     setMemoryError(null);
-    const ids: CharacterId[] = target === 'both' ? ['alex', 'maya'] : [target];
+    const ids: CharacterId[] =
+      target === 'both' ? CHARACTER_LIST.map((c) => c.id) : [target];
     try {
       const results = await Promise.all(
-        ids.map(async (id) => {
-          const res = await fetch(`/api/memory?characterId=${id}`);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return [id, (await res.json()) as MemorySnapshot] as const;
-        })
+        ids.map(async (id) => [id, await fetchMemorySnapshot(id)] as const)
       );
       setSnapshots((prev) => {
         const next = { ...prev };
@@ -133,7 +98,8 @@ export default function LogsPanel() {
 
   const visibleLogs =
     filter === 'both' ? logs : logs.filter((entry) => entry.characterId === filter);
-  const visibleMemoryIds: CharacterId[] = filter === 'both' ? ['alex', 'maya'] : [filter];
+  const visibleMemoryIds: CharacterId[] =
+    filter === 'both' ? CHARACTER_LIST.map((c) => c.id) : [filter];
 
   return (
     <aside className="fixed top-12 right-3 bottom-24 w-80 sm:w-96 z-40 bg-slate-900/95 backdrop-blur border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden text-xs">
@@ -185,14 +151,10 @@ export default function LogsPanel() {
       </div>
 
       <div className="flex items-center gap-1 px-3 py-2 border-b border-slate-800/80 bg-slate-900/60">
-        {FILTER_OPTIONS.map((opt) => {
+        {LOG_FILTER_OPTIONS.map((opt) => {
           const active = filter === opt.id;
           const activeStyle =
-            opt.id === 'maya'
-              ? 'bg-pink-500 text-slate-950'
-              : opt.id === 'alex'
-                ? 'bg-emerald-500 text-slate-950'
-                : 'bg-slate-200 text-slate-950';
+            opt.id === 'both' ? 'bg-slate-200 text-slate-950' : getCharacterAccent(opt.id).pillActive;
           return (
             <button
               key={opt.id}
@@ -217,21 +179,26 @@ export default function LogsPanel() {
             </p>
           ) : (
             visibleLogs.map((entry) => (
-              <div key={entry.id} className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-2.5 space-y-1">
+              <div
+                key={entry.id}
+                className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-2.5 space-y-1"
+              >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5">
                     {entry.characterId && (
                       <span
                         className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
-                          entry.characterId === 'maya'
-                            ? 'bg-pink-500/20 text-pink-300'
-                            : 'bg-emerald-500/20 text-emerald-300'
+                          getCharacterAccent(entry.characterId).badge
                         }`}
                       >
                         {entry.characterId}
                       </span>
                     )}
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${BADGE_CLASS[entry.kind]}`}>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase ${
+                        BADGE_CLASS[entry.kind]
+                      }`}
+                    >
                       {entry.kind}
                     </span>
                     {entry.source && (
@@ -254,7 +221,9 @@ export default function LogsPanel() {
             {memoryError}
           </p>
         ) : visibleMemoryIds.every((id) => !snapshots[id]?.character) ? (
-          <p className="text-slate-400 text-center py-8">{loading ? 'Loading memory…' : 'No snapshot yet.'}</p>
+          <p className="text-slate-400 text-center py-8">
+            {loading ? 'Loading memory…' : 'No snapshot yet.'}
+          </p>
         ) : (
           <div className="space-y-3">
             {visibleMemoryIds.map((id) => {

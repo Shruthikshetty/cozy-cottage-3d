@@ -1,8 +1,9 @@
 import { google } from '@ai-sdk/google';
 import { gateway, type LanguageModel } from 'ai';
 import { getCharacterConfig } from './characters.config.ts';
+import type { SupportedProvider } from './types.ts';
 
-export type SupportedProvider = 'google' | 'gateway';
+export type { SupportedProvider };
 
 export interface ActiveModel {
   model: LanguageModel;

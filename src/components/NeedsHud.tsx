@@ -1,61 +1,54 @@
 import { useState, type FormEvent } from 'react';
-import { useGameStore, type CharacterId, type Needs } from '../store/useGameStore.ts';
-import { FEMALE_OUTFITS, OUTFITS } from '../data/furnitureCatalog.ts';
+import { CHARACTER_LIST, CHARACTER_REGISTRY, getCharacterAccent } from '../../shared/characters.ts';
+import type { Needs } from '../../shared/domain.ts';
+import {
+  COMPRESSION_LOG_TEXT,
+  MOOD_HAPPY_THRESHOLD,
+  MOOD_OKAY_THRESHOLD,
+  NEED_ACTION,
+  NEED_COLORS,
+  NEED_COLOR_HIGH_THRESHOLD,
+  NEED_COLOR_MID_THRESHOLD,
+  NEED_ICONS,
+} from '../constants/ui.ts';
+import { OUTFITS_BY_VARIANT } from '../data/furnitureCatalog.ts';
 import { sendChatMessage } from '../game/aiClient.ts';
+import { useGameStore } from '../store/useGameStore.ts';
 
-const colorFor = (v: number): string => (v >= 55 ? '#34d399' : v >= 28 ? '#fbbf24' : '#f43f5e');
-
-const NEED_ICONS: Record<keyof Needs, string> = {
-  energy: '⚡',
-  hunger: '🍽',
-  fun: '🎮',
-  hygiene: '🫧',
-};
-
-const NEED_ACTION: Record<keyof Needs, { actionId: string; label: string }> = {
-  energy: { actionId: 'bed', label: 'Sleep at Bed (+Energy)' },
-  hunger: { actionId: 'stove', label: 'Cook at Stove (+Hunger)' },
-  fun: { actionId: 'tv', label: 'Watch TV (+Fun)' },
-  hygiene: { actionId: 'bathtub', label: 'Take Bath (+Hygiene)' },
-};
-
-const CHARACTER_ORDER: CharacterId[] = ['alex', 'maya'];
+const colorFor = (v: number): string =>
+  v >= NEED_COLOR_HIGH_THRESHOLD
+    ? NEED_COLORS.high
+    : v >= NEED_COLOR_MID_THRESHOLD
+      ? NEED_COLORS.mid
+      : NEED_COLORS.low;
 
 export default function NeedsHud() {
-  const {
-    activeCharacterId,
-    characters,
-    chatBusy,
-    day,
-    timeMinutes,
-    setActiveCharacter,
-    cycleOutfit,
-    setThought,
-    queueAction,
-    setChatBusy,
-    addLog,
-  } = useGameStore();
+  const activeCharacterId = useGameStore((s) => s.activeCharacterId);
+  const char = useGameStore((s) => s.characters[s.activeCharacterId]);
+  const chatBusy = useGameStore((s) => s.chatBusy);
+  const setActiveCharacter = useGameStore((s) => s.setActiveCharacter);
+  const cycleOutfit = useGameStore((s) => s.cycleOutfit);
+  const setThought = useGameStore((s) => s.setThought);
+  const queueAction = useGameStore((s) => s.queueAction);
+  const setChatBusy = useGameStore((s) => s.setChatBusy);
+  const addLog = useGameStore((s) => s.addLog);
   const [draft, setDraft] = useState('');
 
-  const char = characters[activeCharacterId];
-  const outfitList = activeCharacterId === 'maya' ? FEMALE_OUTFITS : OUTFITS;
+  const meta = CHARACTER_REGISTRY[activeCharacterId];
+  const accent = getCharacterAccent(activeCharacterId);
+  const outfitList = OUTFITS_BY_VARIANT[meta.variant];
   const currentOutfit = outfitList[char.outfitIdx % outfitList.length];
-  const accentRing =
-    activeCharacterId === 'maya' ? 'border-pink-400/60' : 'border-emerald-400/50';
-  const badgeColor =
-    activeCharacterId === 'maya'
-      ? 'bg-pink-500/20 text-pink-300'
-      : 'bg-emerald-500/20 text-emerald-300';
 
-  const avg =
-    (char.needs.energy + char.needs.hunger + char.needs.fun + char.needs.hygiene) / 4;
-  const mood = avg >= 70 ? 'Happy' : avg >= 45 ? 'Okay' : 'Needs Care';
+  const avg = (char.needs.energy + char.needs.hunger + char.needs.fun + char.needs.hygiene) / 4;
+  const mood =
+    avg >= MOOD_HAPPY_THRESHOLD ? 'Happy' : avg >= MOOD_OKAY_THRESHOLD ? 'Okay' : 'Needs Care';
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const message = draft.trim();
     if (!message || chatBusy) return;
-    const targetId = activeCharacterId;
+    const latest = useGameStore.getState();
+    const targetId = latest.activeCharacterId;
     setDraft('');
     setChatBusy(true);
     addLog({ kind: 'chat', characterId: targetId, source: 'you', text: message });
@@ -63,9 +56,9 @@ export default function NeedsHud() {
       const res = await sendChatMessage({
         characterId: targetId,
         message,
-        day,
-        timeMinutes,
-        needs: { ...characters[targetId].needs },
+        day: latest.day,
+        timeMinutes: latest.timeMinutes,
+        needs: { ...latest.characters[targetId].needs },
       });
       setThought(res.say, targetId);
       addLog({
@@ -80,7 +73,7 @@ export default function NeedsHud() {
           kind: 'memory',
           characterId: targetId,
           source: 'sqlite',
-          text: 'Compressed old messages into short-term memory, updated personality, and archived overflow to long-term SQL.',
+          text: COMPRESSION_LOG_TEXT,
         });
       }
       if (res.actionId) queueAction(res.actionId, targetId);
@@ -95,36 +88,33 @@ export default function NeedsHud() {
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <div className="flex items-center gap-1 bg-slate-800 p-0.5 rounded-xl border border-slate-700 shrink-0">
-              {CHARACTER_ORDER.map((id) => {
-                const selected = id === activeCharacterId;
-                const activeClass =
-                  id === 'maya'
-                    ? 'bg-pink-500 text-slate-950'
-                    : 'bg-emerald-500 text-slate-950';
+              {CHARACTER_LIST.map((item) => {
+                const selected = item.id === activeCharacterId;
+                const itemAccent = getCharacterAccent(item.id);
                 return (
                   <button
-                    key={id}
+                    key={item.id}
                     type="button"
-                    onClick={() => setActiveCharacter(id)}
+                    onClick={() => setActiveCharacter(item.id)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                      selected ? activeClass : 'text-slate-300 hover:text-white'
+                      selected ? itemAccent.pillActive : 'text-slate-300 hover:text-white'
                     }`}
-                    title={`Control ${characters[id].name}`}
+                    title={`Control ${item.name}`}
                   >
-                    {characters[id].name}
+                    {item.name}
                   </button>
                 );
               })}
             </div>
             <button
               onClick={() => cycleOutfit(activeCharacterId)}
-              className={`px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border ${accentRing} text-xs font-semibold shrink-0`}
+              className={`px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border ${accent.ring} text-xs font-semibold shrink-0`}
               title={`Switch ${char.name}'s outfit (${currentOutfit.name})`}
             >
               {currentOutfit.name}
             </button>
             <div className="text-xs truncate">
-              <span className={`px-2 py-0.5 rounded-full font-semibold mr-2 ${badgeColor}`}>
+              <span className={`px-2 py-0.5 rounded-full font-semibold mr-2 ${accent.badge}`}>
                 {mood}
               </span>
               <span className="text-slate-300">
@@ -180,9 +170,7 @@ export default function NeedsHud() {
           <button
             type="submit"
             disabled={chatBusy || !draft.trim()}
-            className={`px-3.5 py-1.5 rounded-xl text-slate-950 text-xs font-semibold disabled:opacity-50 ${
-              activeCharacterId === 'maya' ? 'bg-pink-400' : 'bg-emerald-500'
-            }`}
+            className={`px-3.5 py-1.5 rounded-xl text-slate-950 text-xs font-semibold disabled:opacity-50 ${accent.buttonBg}`}
           >
             {chatBusy ? '…' : 'Send'}
           </button>
