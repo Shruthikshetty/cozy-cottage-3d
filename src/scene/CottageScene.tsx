@@ -59,6 +59,10 @@ import { buildWorld } from './buildWorld.ts';
 import { createCameraController } from './cameraController.ts';
 import { createInputController } from './inputController.ts';
 
+/**
+ * Mounts the Three.js cottage scene and runs the main loop for residents,
+ * camera, input handling, AI decisions, social chats, and needs decay.
+ */
 export default function CottageScene() {
   const mountRef = useRef<HTMLElement | null>(null);
 

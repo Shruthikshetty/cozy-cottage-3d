@@ -22,6 +22,10 @@ const colorFor = (v: number): string =>
       ? NEED_COLORS.mid
       : NEED_COLORS.low;
 
+/**
+ * Bottom HUD showing the active resident's mood, outfit switcher, need bars,
+ * outgoing relationship badge, and owner chat input.
+ */
 export default function NeedsHud() {
   const activeCharacterId = useGameStore((s) => s.activeCharacterId);
   const char = useGameStore((s) => s.characters[s.activeCharacterId]);

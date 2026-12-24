@@ -3,6 +3,10 @@ import { formatClock12 } from '../../shared/domain.ts';
 import { CAMERA_ROTATE_STEP } from '../constants/game.ts';
 import { useGameStore } from '../store/useGameStore.ts';
 
+/**
+ * Top header bar with AI/manual toggle, day clock, simulation speed controls,
+ * camera rotation, logs panel toggle, and audio mute button.
+ */
 export default function TopBar() {
   const day = useGameStore((s) => s.day);
   const timeMinutes = useGameStore((s) => s.timeMinutes);
