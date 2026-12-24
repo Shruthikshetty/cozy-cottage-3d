@@ -35,6 +35,13 @@ import {
   type ModelSpec,
 } from './assetLoader.ts';
 import { createFloorTexture } from './builders.ts';
+import wallPlasterDiffUrl from '../assets/textures/wall_plaster_diff.jpg?url';
+import wallPlasterNorUrl from '../assets/textures/wall_plaster_nor.jpg?url';
+import wallPlasterRoughUrl from '../assets/textures/wall_plaster_rough.jpg?url';
+import wallBrickDiffUrl from '../assets/textures/wall_brick_diff.jpg?url';
+import wallBrickNorUrl from '../assets/textures/wall_brick_nor.jpg?url';
+import woodTrimDiffUrl from '../assets/textures/wood_trim_diff.jpg?url';
+import woodTrimNorUrl from '../assets/textures/wood_trim_nor.jpg?url';
 
 export interface LampController {
   toggle: () => void;
@@ -96,7 +103,7 @@ export function buildWorld(
     HEMI_INTENSITY,
   );
   const sun = new THREE.DirectionalLight(SCENE_COLORS.sun, SUN_INTENSITY);
-  sun.position.set(11, 19, 10);
+  sun.position.set(14, 11, 8);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
   sun.shadow.camera.near = 2;
@@ -105,7 +112,9 @@ export function buildWorld(
   sun.shadow.camera.right = 16;
   sun.shadow.camera.top = 16;
   sun.shadow.camera.bottom = -16;
-  sun.shadow.bias = -0.0005;
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = 2.5;
   scene.add(hemi, sun);
 
   const apron = new THREE.Mesh(
@@ -134,11 +143,66 @@ export function buildWorld(
   const grassDark = trackMat(
     new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassDark, roughness: 0.92 }),
   );
-  const wallSideMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallSide, roughness: 0.82 }),
+  const texLoader = new THREE.TextureLoader();
+  const loadWallTex = (url: string, isColor: boolean, repeatX = 1, repeatY = 1): THREE.Texture => {
+    const tex = trackTex(texLoader.load(url));
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeatX, repeatY);
+    if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  };
+
+  const plasterDiff = loadWallTex(wallPlasterDiffUrl, true, 1, 1);
+  const plasterNor = loadWallTex(wallPlasterNorUrl, false, 1, 1);
+  const plasterRough = loadWallTex(wallPlasterRoughUrl, false, 1, 1);
+
+  const brickDiff = loadWallTex(wallBrickDiffUrl, true, 1, 1);
+  const brickNor = loadWallTex(wallBrickNorUrl, false, 1, 1);
+
+  const woodTrimDiff = loadWallTex(woodTrimDiffUrl, true, 1, 1);
+  const woodTrimNor = loadWallTex(woodTrimNorUrl, false, 1, 1);
+
+  const wallInteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: SCENE_COLORS.wallSide,
+      map: plasterDiff,
+      normalMap: plasterNor,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: plasterRough,
+      roughness: 0.92,
+      metalness: 0.02,
+    }),
+  );
+  const wallExteriorMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: SCENE_COLORS.wallExterior,
+      map: brickDiff,
+      normalMap: brickNor,
+      normalScale: new THREE.Vector2(0.7, 0.7),
+      roughness: 0.9,
+      metalness: 0.02,
+    }),
   );
   const wallCapMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallCap, roughness: 0.85 }),
+    new THREE.MeshStandardMaterial({
+      color: SCENE_COLORS.wallCap,
+      map: woodTrimDiff,
+      normalMap: woodTrimNor,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.78,
+      metalness: 0.04,
+    }),
+  );
+  const baseboardMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: SCENE_COLORS.wallTrim,
+      map: woodTrimDiff,
+      normalMap: woodTrimNor,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.8,
+      metalness: 0.03,
+    }),
   );
 
   const clickableFloors: THREE.Mesh[] = [];
@@ -146,7 +210,10 @@ export function buildWorld(
   const floorGeo = trackGeo(new THREE.BoxGeometry(1, 0.08, 1));
   const frontWallGeo = trackGeo(new THREE.BoxGeometry(1, WALL_HEIGHT_FRONT, 1));
   const tallWallGeo = trackGeo(new THREE.BoxGeometry(1, WALL_HEIGHT_DEFAULT, 1));
-  const wallCapGeo = trackGeo(new THREE.BoxGeometry(1.01, WALL_CAP_HEIGHT, 1.01));
+  const wallCapGeo = trackGeo(new THREE.BoxGeometry(1.03, WALL_CAP_HEIGHT, 1.03));
+  const baseboardGeo = trackGeo(new THREE.BoxGeometry(1.035, 0.13, 1.035));
+  const cornerPostTallGeo = trackGeo(new THREE.BoxGeometry(1.08, WALL_HEIGHT_DEFAULT + 0.11, 1.08));
+  const cornerPostFrontGeo = trackGeo(new THREE.BoxGeometry(1.08, WALL_HEIGHT_FRONT + 0.11, 1.08));
 
   for (let r = 0; r < ROWS; r++) {
     for (let c = 0; c < COLS; c++) {
@@ -154,18 +221,45 @@ export function buildWorld(
       const t = grid[r][c];
       if (t === TILE_TYPE.wall) {
         const isFront = r === 11;
+        const isOuter = r === 1 || r === 11 || c === 2 || c === 17;
         const h = isFront ? WALL_HEIGHT_FRONT : WALL_HEIGHT_DEFAULT;
-        const wall = new THREE.Mesh(isFront ? frontWallGeo : tallWallGeo, wallSideMat);
+        const wall = new THREE.Mesh(
+          isFront ? frontWallGeo : tallWallGeo,
+          isOuter ? wallExteriorMat : wallInteriorMat,
+        );
         wall.position.set(pos.x, h / 2, pos.z);
         wall.castShadow = true;
         wall.receiveShadow = true;
         scene.add(wall);
 
         const cap = new THREE.Mesh(wallCapGeo, wallCapMat);
-        cap.position.set(pos.x, h + 0.04, pos.z);
+        cap.position.set(pos.x, h + WALL_CAP_HEIGHT / 2 - 0.005, pos.z);
         cap.castShadow = true;
         cap.receiveShadow = true;
         scene.add(cap);
+
+        const baseboard = new THREE.Mesh(baseboardGeo, baseboardMat);
+        baseboard.position.set(pos.x, 0.085, pos.z);
+        baseboard.castShadow = true;
+        baseboard.receiveShadow = true;
+        scene.add(baseboard);
+
+        const isCorner =
+          (r === 1 && c === 2) ||
+          (r === 1 && c === 17) ||
+          (r === 11 && c === 2) ||
+          (r === 11 && c === 17);
+        const isDoorJamb = isFront && (c === 7 || c === 10);
+        if (isCorner || isDoorJamb) {
+          const post = new THREE.Mesh(
+            isFront ? cornerPostFrontGeo : cornerPostTallGeo,
+            wallCapMat,
+          );
+          post.position.set(pos.x, (h + 0.11) / 2, pos.z);
+          post.castShadow = true;
+          post.receiveShadow = true;
+          scene.add(post);
+        }
       } else {
         const mat =
           t === TILE_TYPE.grass

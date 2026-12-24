@@ -194,7 +194,7 @@ export async function loadNormalizedModel(spec: ModelSpec): Promise<LoadedModelR
   }
   pivot.updateMatrixWorld(true);
 
-  const box = new THREE.Box3().setFromObject(pivot);
+  const box = new THREE.Box3().setFromObject(pivot, true);
   const size = new THREE.Vector3();
   const center = new THREE.Vector3();
   box.getSize(size);
@@ -216,7 +216,7 @@ export async function loadNormalizedModel(spec: ModelSpec): Promise<LoadedModelR
   }
 
   pivot.updateMatrixWorld(true);
-  const scaledBox = new THREE.Box3().setFromObject(pivot);
+  const scaledBox = new THREE.Box3().setFromObject(pivot, true);
   const scaledCenter = new THREE.Vector3();
   scaledBox.getCenter(scaledCenter);
 

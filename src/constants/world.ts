@@ -38,16 +38,18 @@ export const BED_RUG_POS: readonly [number, number, number] = [-3.2, 0.052, -3.5
 export const MAILBOX_POS: readonly [number, number, number] = [-2.6, 0.02, 5.9];
 
 export const SCENE_COLORS = {
-  background: 0x88c999,
-  fog: 0x88c999,
-  apron: 0x76b87b,
-  grassLight: 0x79be79,
-  grassDark: 0x6cb16e,
-  wallSide: 0xf4eee1,
-  wallCap: 0x5c4636,
-  hemiSky: 0xfffbeb,
-  hemiGround: 0x4d7c5f,
-  sun: 0xfff6e5,
+  background: 0x6fa882,
+  fog: 0x6fa882,
+  apron: 0x5d9666,
+  grassLight: 0x629e63,
+  grassDark: 0x558e57,
+  wallSide: 0xdfd3be,
+  wallExterior: 0xd2c3ae,
+  wallCap: 0x4a372a,
+  wallTrim: 0x5a4332,
+  hemiSky: 0xf5ead6,
+  hemiGround: 0x3a5a44,
+  sun: 0xffdfb8,
   marker: 0x34d399,
   lampLight: 0xffd27d,
 } as const;
@@ -55,12 +57,12 @@ export const SCENE_COLORS = {
 export const FOG_NEAR = 28;
 export const FOG_FAR = 52;
 
-export const ENVIRONMENT_INTENSITY = 0.55;
-export const HEMI_INTENSITY = 0.85;
-export const SUN_INTENSITY = 1.05;
+export const ENVIRONMENT_INTENSITY = 0.26;
+export const HEMI_INTENSITY = 0.48;
+export const SUN_INTENSITY = 1.35;
 export const SHADOW_MAP_SIZE = 2048;
 
-export const LAMP_ON_INTENSITY = 1.35;
+export const LAMP_ON_INTENSITY = 1.85;
 export const LAMP_OFF_INTENSITY = 0;
 export const LAMP_ON_EMISSIVE_INTENSITY = 0.75;
 export const LAMP_OFF_EMISSIVE_INTENSITY = 0.05;

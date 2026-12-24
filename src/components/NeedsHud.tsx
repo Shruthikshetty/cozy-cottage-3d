@@ -135,7 +135,7 @@ export default function NeedsHud() {
               </span>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:min-w-[440px]">
+          <div className="grid grid-cols-4 gap-2 w-full sm:w-auto sm:min-w-110">
             {(Object.entries(char.needs) as Array<[keyof Needs, number]>).map(([key, val]) => {
               const target = NEED_ACTION[key];
               return (
