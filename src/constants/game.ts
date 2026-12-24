@@ -6,6 +6,7 @@ export const RESIDENT_MOVE_SPEED = 3.8;
 export const SPEED_MULTIPLIER_2X = 1.35;
 export const TIME_MINUTES_PER_SIM_SEC = 8;
 export const NEED_DECAY_PER_SIM_SEC = 0.45;
+export const ENERGY_DECAY_PER_SIM_SEC = 0.18;
 export const PATH_COLLISION_RADIUS = 0.28;
 
 export const AI_IDLE_COOLDOWN_SEC = 9;

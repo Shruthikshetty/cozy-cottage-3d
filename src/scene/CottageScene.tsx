@@ -18,6 +18,7 @@ import {
   CAMERA_FOV,
   CAMERA_NEAR,
   COMPRESSION_LOG_TEXT,
+  ENERGY_DECAY_PER_SIM_SEC,
   ENVIRONMENT_INTENSITY,
   FOG_FAR,
   FOG_NEAR,
@@ -108,6 +109,12 @@ export default function CottageScene() {
       residents[meta.id] = sim;
       residentList.push(sim);
     }
+
+    const resolveOwnBed = (id: CharacterId, actionId: string): string => {
+      if (id === 'maya' && actionId === 'bed') return 'bed_maya';
+      if (id === 'alex' && actionId === 'bed_maya') return 'bed';
+      return actionId;
+    };
 
     const getOccupant = (objId: string, requesterId: CharacterId): ResidentSim | undefined => {
       if (objId === 'wardrobe' || objId === 'lamp') return undefined;
@@ -282,7 +289,8 @@ export default function CottageScene() {
 
         if (charState.pendingActionId) {
           const actionId = store.consumeQueuedAction(sim.id);
-          const found = FURNITURE_CATALOG.find((item) => item.id === actionId);
+          const resolvedId = actionId ? resolveOwnBed(sim.id, actionId) : actionId;
+          const found = FURNITURE_CATALOG.find((item) => item.id === resolvedId);
           if (found) {
             sim.action = null;
             sim.waveTimer = 0;
@@ -618,7 +626,8 @@ export default function CottageScene() {
                     text: COMPRESSION_LOG_TEXT,
                   });
                 }
-                const obj = FURNITURE_CATALOG.find((item) => item.id === res.actionId);
+                const resolvedActionId = resolveOwnBed(sim.id, res.actionId);
+                const obj = FURNITURE_CATALOG.find((item) => item.id === resolvedActionId);
                 if (obj && sim.path.length === 0 && !sim.action && sim.waveTimer <= 0) {
                   navigateToFurniture(sim, obj, sim.id === latest.activeCharacterId);
                 }
@@ -645,7 +654,8 @@ export default function CottageScene() {
         for (const sim of residentList) {
           const needs: Needs = { ...store.characters[sim.id].needs };
           for (const k of Object.keys(needs) as Array<keyof Needs>) {
-            needs[k] = Math.max(0, needs[k] - sDt * NEED_DECAY_PER_SIM_SEC);
+            const rate = k === 'energy' ? ENERGY_DECAY_PER_SIM_SEC : NEED_DECAY_PER_SIM_SEC;
+            needs[k] = Math.max(0, needs[k] - sDt * rate);
           }
           if (sim.action && sim.action.obj.duration) {
             sim.action.t += sDt;

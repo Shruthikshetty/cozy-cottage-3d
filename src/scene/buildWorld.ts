@@ -313,6 +313,86 @@ export function buildWorld(
   scene.add(mayaBedRugGroup);
   mountModel(mayaBedRugGroup, PROP_MODELS.bedRug);
 
+  // Cozy framed windows mounted on tall outer cottage walls.
+  const windowFrameMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x6b4e38, roughness: 0.72, metalness: 0.04 }),
+  );
+  const windowGlassMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xd9eef8,
+      emissive: 0xffe4b5,
+      emissiveIntensity: 0.25,
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.88,
+    }),
+  );
+  const winPaneGeo = trackGeo(new THREE.BoxGeometry(1.12, 0.72, 1.06));
+  const winFrameTopGeo = trackGeo(new THREE.BoxGeometry(1.24, 0.08, 1.12));
+  const winSillGeo = trackGeo(new THREE.BoxGeometry(1.32, 0.08, 1.22));
+  const winSideGeo = trackGeo(new THREE.BoxGeometry(0.08, 0.72, 1.12));
+  const winMullionVGeo = trackGeo(new THREE.BoxGeometry(0.045, 0.72, 1.1));
+  const winMullionHGeo = trackGeo(new THREE.BoxGeometry(1.12, 0.045, 1.1));
+
+  const addWindow = (col: number, row: number, rotY = 0) => {
+    const pos = tileToWorld(col, row);
+    const wg = new THREE.Group();
+    wg.position.set(pos.x, 0.92, pos.z);
+    wg.rotation.y = rotY;
+
+    const pane = new THREE.Mesh(winPaneGeo, windowGlassMat);
+    const topBar = new THREE.Mesh(winFrameTopGeo, windowFrameMat);
+    topBar.position.y = 0.39;
+    const sill = new THREE.Mesh(winSillGeo, windowFrameMat);
+    sill.position.y = -0.39;
+    const leftBar = new THREE.Mesh(winSideGeo, windowFrameMat);
+    leftBar.position.x = -0.58;
+    const rightBar = new THREE.Mesh(winSideGeo, windowFrameMat);
+    rightBar.position.x = 0.58;
+    const mulV = new THREE.Mesh(winMullionVGeo, windowFrameMat);
+    const mulH = new THREE.Mesh(winMullionHGeo, windowFrameMat);
+
+    for (const part of [pane, topBar, sill, leftBar, rightBar, mulV, mulH]) {
+      part.castShadow = true;
+      part.receiveShadow = true;
+      wg.add(part);
+    }
+    scene.add(wg);
+  };
+
+  addWindow(6.5, 1, 0); // Alex's bedroom north wall
+  addWindow(13.5, 1, 0); // Bathroom north wall
+  addWindow(2, 4, Math.PI / 2); // Alex's bedroom west wall
+  addWindow(2, 8.5, Math.PI / 2); // Living room west wall
+  addWindow(20, 6, 0); // Maya's bedroom north wall
+  addWindow(24, 8.5, Math.PI / 2); // Maya's bedroom east wall
+
+  // Furnish Maya's bedroom wing with a nightstand, cozy floor lamp, and potted plants.
+  const mayaNightstandPos = tileToWorld(20, 7);
+  const mayaNightstand = new THREE.Group();
+  mayaNightstand.position.set(mayaNightstandPos.x, 0.05, mayaNightstandPos.z);
+  scene.add(mayaNightstand);
+  mountModel(mayaNightstand, PROP_MODELS.nightstand);
+
+  const mayaLampPos = tileToWorld(23, 7);
+  const mayaLamp = new THREE.Group();
+  mayaLamp.position.set(mayaLampPos.x, 0.05, mayaLampPos.z);
+  scene.add(mayaLamp);
+  mountModel(mayaLamp, PROP_MODELS.decorLamp);
+
+  const mayaPlantPos = tileToWorld(23, 10);
+  const mayaPlant = new THREE.Group();
+  mayaPlant.position.set(mayaPlantPos.x, 0.05, mayaPlantPos.z);
+  scene.add(mayaPlant);
+  mountModel(mayaPlant, PROP_MODELS.plant);
+
+  const alexPlantPos = tileToWorld(3, 5);
+  const alexPlant = new THREE.Group();
+  alexPlant.position.set(alexPlantPos.x, 0.05, alexPlantPos.z);
+  scene.add(alexPlant);
+  mountModel(alexPlant, PROP_MODELS.plant);
+
   for (const [fx, fz] of FLOWER_BUSH_SPOTS) {
     const bushGroup = new THREE.Group();
     bushGroup.position.set(fx, 0.02, fz);

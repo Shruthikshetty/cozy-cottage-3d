@@ -108,7 +108,7 @@ export const FURNITURE_MODELS: Record<ActionId, ModelSpec> = {
 };
 
 export const PROP_MODELS: Record<
-  'tree' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile',
+  'tree' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile' | 'nightstand' | 'plant' | 'decorLamp',
   ModelSpec
 > = {
   tree: {
@@ -141,6 +141,22 @@ export const PROP_MODELS: Record<
     fitMode: 'stretch',
     castShadow: false,
     receiveShadow: true,
+  },
+  nightstand: {
+    url: '/models/nightstand/ClassicNightstand_01_1k.gltf',
+    targetSize: [0.72, 0.72, 0.58],
+    fitMode: 'contain',
+  },
+  plant: {
+    url: '/models/plant/calathea_orbifolia_01_1k.gltf',
+    targetSize: [0.78, 0.92, 0.78],
+    fitMode: 'contain',
+  },
+  decorLamp: {
+    url: floorLampUrl,
+    targetSize: [0.6, 1.55, 0.6],
+    fitMode: 'contain',
+    isLamp: true,
   },
 };
 
