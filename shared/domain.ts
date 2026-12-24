@@ -1,5 +1,6 @@
 export const ACTION_IDS = [
   'bed',
+  'bed_maya',
   'lamp',
   'wardrobe',
   'bathtub',

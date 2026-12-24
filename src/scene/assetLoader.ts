@@ -49,6 +49,12 @@ export const FURNITURE_MODELS: Record<ActionId, ModelSpec> = {
     fitMode: 'contain',
     rotationY: Math.PI,
   },
+  bed_maya: {
+    url: bedUrl,
+    targetSize: [2.6, 2.0, 2.6],
+    fitMode: 'contain',
+    rotationY: Math.PI,
+  },
   lamp: {
     url: floorLampUrl,
     targetSize: [0.65, 1.65, 0.65],

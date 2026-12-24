@@ -1,6 +1,6 @@
 import type { GridPoint } from '../data/furnitureCatalog.ts';
 
-export const COLS = 20;
+export const COLS = 26;
 export const ROWS = 16;
 export const HALF_C = COLS / 2;
 export const HALF_R = ROWS / 2;
@@ -22,20 +22,21 @@ export const TREE_SPOTS: ReadonlyArray<GridPoint> = [
   { col: 0, row: 1 },
   { col: 0, row: 7 },
   { col: 1, row: 13 },
-  { col: 19, row: 2 },
-  { col: 19, row: 9 },
-  { col: 18, row: 14 },
+  { col: 25, row: 2 },
+  { col: 25, row: 9 },
+  { col: 24, row: 14 },
 ];
 
 export const FLOWER_BUSH_SPOTS: ReadonlyArray<readonly [number, number]> = [
-  [-7.2, 4.1],
-  [-6.6, 5.3],
-  [7.8, 4.2],
+  [-10.2, 4.1],
+  [-9.6, 5.3],
+  [10.8, 4.2],
 ];
 
-export const LIVING_RUG_POS: readonly [number, number, number] = [-5.5, 0.052, 0.45];
-export const BED_RUG_POS: readonly [number, number, number] = [-3.2, 0.052, -3.5];
-export const MAILBOX_POS: readonly [number, number, number] = [-2.6, 0.02, 5.9];
+export const LIVING_RUG_POS: readonly [number, number, number] = [-8.5, 0.052, 0.45];
+export const BED_RUG_POS: readonly [number, number, number] = [-6.2, 0.052, -3.5];
+export const MAYA_BED_RUG_POS: readonly [number, number, number] = [6.8, 0.052, 1.5];
+export const MAILBOX_POS: readonly [number, number, number] = [-5.6, 0.02, 5.9];
 
 export const SCENE_COLORS = {
   background: 0x6fa882,

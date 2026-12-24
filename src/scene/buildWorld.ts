@@ -15,6 +15,7 @@ import {
   LIVING_RUG_POS,
   MARKER_INNER_RADIUS,
   MARKER_OUTER_RADIUS,
+  MAYA_BED_RUG_POS,
   ROWS,
   SCENE_COLORS,
   SHADOW_MAP_SIZE,
@@ -220,7 +221,8 @@ export function buildWorld(
       const t = grid[r][c];
       if (t === TILE_TYPE.wall) {
         const isFront = r === 11;
-        const isOuter = r === 1 || r === 11 || c === 2 || c === 17;
+        const isOuter =
+          r === 1 || r === 11 || c === 2 || (c === 17 && r <= 6) || c === 24 || (r === 6 && c >= 18);
         const h = isFront ? WALL_HEIGHT_FRONT : WALL_HEIGHT_DEFAULT;
         const wall = new THREE.Mesh(
           isFront ? frontWallGeo : tallWallGeo,
@@ -247,7 +249,8 @@ export function buildWorld(
           (r === 1 && c === 2) ||
           (r === 1 && c === 17) ||
           (r === 11 && c === 2) ||
-          (r === 11 && c === 17);
+          (r === 11 && c === 24) ||
+          (r === 6 && c === 24);
         const isDoorJamb = isFront && (c === 7 || c === 10);
         if (isCorner || isDoorJamb) {
           const post = new THREE.Mesh(
@@ -304,6 +307,11 @@ export function buildWorld(
   bedRugGroup.position.set(...BED_RUG_POS);
   scene.add(bedRugGroup);
   mountModel(bedRugGroup, PROP_MODELS.bedRug);
+
+  const mayaBedRugGroup = new THREE.Group();
+  mayaBedRugGroup.position.set(...MAYA_BED_RUG_POS);
+  scene.add(mayaBedRugGroup);
+  mountModel(mayaBedRugGroup, PROP_MODELS.bedRug);
 
   for (const [fx, fz] of FLOWER_BUSH_SPOTS) {
     const bushGroup = new THREE.Group();

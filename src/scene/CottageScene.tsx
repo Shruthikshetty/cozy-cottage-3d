@@ -109,6 +109,13 @@ export default function CottageScene() {
       residentList.push(sim);
     }
 
+    const getOccupant = (objId: string, requesterId: CharacterId): ResidentSim | undefined => {
+      if (objId === 'wardrobe' || objId === 'lamp') return undefined;
+      return residentList.find(
+        (r) => r.id !== requesterId && (r.action?.obj.id === objId || r.targetObj?.id === objId),
+      );
+    };
+
     const triggerFurnitureInteraction = (sim: ResidentSim, obj: FurnitureItem) => {
       const store = useGameStore.getState();
       if (obj.id === 'wardrobe') {
@@ -116,12 +123,25 @@ export default function CottageScene() {
       } else if (obj.id === 'lamp') {
         world.lamp.toggle();
       } else if (obj.duration) {
+        const occupant = getOccupant(obj.id, sim.id);
+        if (occupant) {
+          store.setThought(`${occupant.name} is using the ${obj.name.toLowerCase()}!`, sim.id);
+          sim.targetObj = null;
+          return;
+        }
         sim.action = { obj, t: 0 };
       }
       sim.targetObj = null;
     };
 
     const navigateToFurniture = (sim: ResidentSim, obj: FurnitureItem, showMarker = true) => {
+      const occupant = getOccupant(obj.id, sim.id);
+      if (occupant) {
+        useGameStore
+          .getState()
+          .setThought(`${occupant.name} is using the ${obj.name.toLowerCase()}...`, sim.id);
+        return;
+      }
       const cur = worldToTile(sim.x, sim.z);
       if (showMarker) {
         const spot = tileToWorld(obj.interactSpot.col, obj.interactSpot.row);
@@ -157,6 +177,15 @@ export default function CottageScene() {
       onClickFurniture: (obj) => {
         const store = useGameStore.getState();
         const activeSim = residents[store.activeCharacterId];
+        const occupant = getOccupant(obj.id, activeSim.id);
+        if (occupant) {
+          store.setThought(
+            `${occupant.name} is using the ${obj.name.toLowerCase()}!`,
+            activeSim.id,
+          );
+          playTone(280, 0.08, store.muted);
+          return;
+        }
         const cur = worldToTile(activeSim.x, activeSim.z);
         activeSim.path = findPath(
           blocked,
@@ -301,6 +330,43 @@ export default function CottageScene() {
         animateResident(sim, moving, sim.id === activeId, dt, now);
       }
 
+      // Soft personal-space separation so residents never stand inside each other.
+      if (residents.alex && residents.maya) {
+        const a = residents.alex;
+        const b = residents.maya;
+        const aSeatedOrSleeping =
+          a.action?.obj.id === 'bed' ||
+          a.action?.obj.id === 'bed_maya' ||
+          a.action?.obj.id === 'sofa' ||
+          a.action?.obj.id === 'bench' ||
+          a.action?.obj.id === 'bathtub';
+        const bSeatedOrSleeping =
+          b.action?.obj.id === 'bed' ||
+          b.action?.obj.id === 'bed_maya' ||
+          b.action?.obj.id === 'sofa' ||
+          b.action?.obj.id === 'bench' ||
+          b.action?.obj.id === 'bathtub';
+        if (!aSeatedOrSleeping && !bSeatedOrSleeping) {
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const dist = Math.hypot(dx, dz);
+          const minSep = 0.72;
+          if (dist < minSep) {
+            const nx = dist > 0.001 ? dx / dist : 1;
+            const nz = dist > 0.001 ? dz / dist : 0;
+            const push = (minSep - dist) * 0.5;
+            if (canStandAt(blocked, a.x - nx * push, a.z - nz * push)) {
+              a.x -= nx * push;
+              a.z -= nz * push;
+            }
+            if (canStandAt(blocked, b.x + nx * push, b.z + nz * push)) {
+              b.x += nx * push;
+              b.z += nz * push;
+            }
+          }
+        }
+      }
+
       if (store.speed > 0 && residents.alex && residents.maya) {
         const alex = residents.alex;
         const maya = residents.maya;
@@ -328,9 +394,13 @@ export default function CottageScene() {
           socialCooldown = Math.max(0, socialCooldown - dt);
           const dist = Math.hypot(alex.x - maya.x, alex.z - maya.z);
           const alexBusyInBedOrBath =
-            alex.action?.obj.id === 'bed' || alex.action?.obj.id === 'bathtub';
+            alex.action?.obj.id === 'bed' ||
+            alex.action?.obj.id === 'bed_maya' ||
+            alex.action?.obj.id === 'bathtub';
           const mayaBusyInBedOrBath =
-            maya.action?.obj.id === 'bed' || maya.action?.obj.id === 'bathtub';
+            maya.action?.obj.id === 'bed' ||
+            maya.action?.obj.id === 'bed_maya' ||
+            maya.action?.obj.id === 'bathtub';
 
           const alexNeeds = store.characters.alex.needs;
           const mayaNeeds = store.characters.maya.needs;

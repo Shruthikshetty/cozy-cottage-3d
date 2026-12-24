@@ -62,6 +62,22 @@ export function createHouseGrid(furnitureCatalog: FurnitureItem[]): HouseGrid {
   grid[7][11] = TILE_TYPE.wall;
   grid[10][11] = TILE_TYPE.wall;
 
+  // East wing extension: Maya's bedroom (connected from kitchen at col 17, rows 9-10).
+  for (let r = 7; r <= 10; r++) {
+    for (let c = 18; c <= 23; c++) {
+      grid[r][c] = TILE_TYPE.wood;
+    }
+  }
+  for (let c = 18; c <= 24; c++) {
+    grid[6][c] = TILE_TYPE.wall;
+    grid[11][c] = TILE_TYPE.wall;
+  }
+  for (let r = 6; r <= 11; r++) {
+    grid[r][24] = TILE_TYPE.wall;
+  }
+  grid[9][17] = TILE_TYPE.wood;
+  grid[10][17] = TILE_TYPE.wood; // Maya's bedroom doorway
+
   for (let c = 7; c <= 10; c++) grid[12][c] = TILE_TYPE.stone;
   for (let r = 13; r <= 15; r++) {
     grid[r][8] = TILE_TYPE.stone;
