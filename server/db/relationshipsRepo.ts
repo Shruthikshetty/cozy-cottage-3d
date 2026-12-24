@@ -30,13 +30,10 @@ function toState(row: RelationshipRow): RelationshipState {
   };
 }
 
-export function getOrCreateRelationship(
-  fromId: string,
-  toId: string
-): RelationshipState {
+export function getOrCreateRelationship(fromId: string, toId: string): RelationshipState {
   const existing = db
     .query<RelationshipRow, [string, string]>(
-      'SELECT * FROM relationships WHERE from_id = ? AND to_id = ?'
+      'SELECT * FROM relationships WHERE from_id = ? AND to_id = ?',
     )
     .get(fromId, toId);
 
@@ -45,7 +42,7 @@ export function getOrCreateRelationship(
   const now = new Date().toISOString();
   db.query(
     `INSERT INTO relationships (from_id, to_id, affinity, label, feeling, conversations_count, last_summary, updated_at)
-     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
   ).run(fromId, toId, DEFAULT_AFFINITY, DEFAULT_RELATIONSHIP_LABEL, '', '', now);
 
   return {
@@ -79,7 +76,7 @@ export function updateRelationship(input: {
   db.query(
     `UPDATE relationships
      SET affinity = ?, label = ?, feeling = ?, conversations_count = ?, last_summary = ?, updated_at = ?
-     WHERE from_id = ? AND to_id = ?`
+     WHERE from_id = ? AND to_id = ?`,
   ).run(
     nextAffinity,
     nextLabel,
@@ -88,7 +85,7 @@ export function updateRelationship(input: {
     nextSummary,
     now,
     input.fromId,
-    input.toId
+    input.toId,
   );
 
   return {

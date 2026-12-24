@@ -13,7 +13,7 @@ export function findPath(
   sc: number,
   sr: number,
   gc: number,
-  gr: number
+  gr: number,
 ): WorldPoint[] {
   if (gc < 0 || gc >= COLS || gr < 0 || gr >= ROWS) return [];
   if (blocked[gr][gc] || (sc === gc && sr === gr)) return [];
@@ -24,8 +24,14 @@ export function findPath(
   const gScore = new Map<string, number>([[key(sc, sr), 0]]);
   const closed = new Set<string>();
   const dirs: ReadonlyArray<readonly [number, number]> = [
-    [1, 0], [-1, 0], [0, 1], [0, -1],
-    [1, 1], [1, -1], [-1, 1], [-1, -1],
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+    [0, -1],
+    [1, 1],
+    [1, -1],
+    [-1, 1],
+    [-1, -1],
   ];
 
   while (open.length > 0) {

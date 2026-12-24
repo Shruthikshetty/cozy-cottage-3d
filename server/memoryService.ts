@@ -32,7 +32,7 @@ const compressionSchema = z.object({
       z.object({
         content: z.string().max(MAX_LONG_TERM_FACT_CHARS),
         importance: z.number().min(1).max(5).optional(),
-      })
+      }),
     )
     .max(MAX_LONG_TERM_FACTS_PER_COMPRESSION),
 });
@@ -75,7 +75,7 @@ export async function maybeCompressMemory(characterId: string): Promise<boolean>
       [char.short_term_memory, ...toArchive.slice(-4).map((m) => `${m.role}: ${m.content}`)]
         .filter(Boolean)
         .join(' | '),
-      MAX_SHORT_TERM_CHARS
+      MAX_SHORT_TERM_CHARS,
     );
     applyCompression({
       characterId,

@@ -35,7 +35,7 @@ export function spawnResident(scene: THREE.Scene, id: CharacterId): ResidentSim 
 
   const hitBox = new THREE.Mesh(
     new THREE.BoxGeometry(...CHARACTER_HITBOX_SIZE),
-    new THREE.MeshBasicMaterial({ visible: false })
+    new THREE.MeshBasicMaterial({ visible: false }),
   );
   hitBox.userData = { characterId: id };
   scene.add(hitBox);
@@ -75,7 +75,7 @@ export function animateResident(
   moving: boolean,
   isActive: boolean,
   dt: number,
-  now: number
+  now: number,
 ): void {
   if (sim.waveTimer > 0) {
     sim.parts.leftLeg.rotation.x *= 0.8;

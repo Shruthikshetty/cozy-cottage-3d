@@ -6,12 +6,7 @@ import {
   DEFAULT_TIME_MINUTES,
   type SimSpeed,
 } from '../../shared/constants.ts';
-import type {
-  ActionId,
-  CharacterId,
-  Needs,
-  RelationshipState,
-} from '../../shared/domain.ts';
+import type { ActionId, CharacterId, Needs, RelationshipState } from '../../shared/domain.ts';
 import { CHARACTER_LIST, CHARACTER_REGISTRY } from '../../shared/characters.ts';
 import { MAX_LOG_ENTRIES, type LogKind } from '../constants/index.ts';
 import { OUTFITS_BY_VARIANT } from '../data/furnitureCatalog.ts';
@@ -71,7 +66,7 @@ export interface GameState {
   syncClock: (patch: { day: number; timeMinutes: number }) => void;
   syncCharacterHud: (
     characterId: CharacterId,
-    patch: Partial<Pick<CharacterHudState, 'needs' | 'statusText'>>
+    patch: Partial<Pick<CharacterHudState, 'needs' | 'statusText'>>,
   ) => void;
 }
 

@@ -22,7 +22,7 @@ export interface CameraController {
     focusZ: number,
     yawDelta: number,
     dt: number,
-    isPanning: boolean
+    isPanning: boolean,
   ) => void;
 }
 
@@ -42,8 +42,14 @@ export function createCameraController(initialX: number, initialZ: number): Came
       const cosA = Math.cos(angle);
       const sinA = Math.sin(angle);
       const panSpeed = dist * CAMERA_PAN_SPEED_FACTOR;
-      panX = Math.max(-CAMERA_PAN_LIMIT, Math.min(CAMERA_PAN_LIMIT, panX + (-dx * cosA - dy * sinA) * panSpeed));
-      panZ = Math.max(-CAMERA_PAN_LIMIT, Math.min(CAMERA_PAN_LIMIT, panZ + (dx * sinA - dy * cosA) * panSpeed));
+      panX = Math.max(
+        -CAMERA_PAN_LIMIT,
+        Math.min(CAMERA_PAN_LIMIT, panX + (-dx * cosA - dy * sinA) * panSpeed),
+      );
+      panZ = Math.max(
+        -CAMERA_PAN_LIMIT,
+        Math.min(CAMERA_PAN_LIMIT, panZ + (dx * sinA - dy * cosA) * panSpeed),
+      );
     },
     resetPan() {
       panX = 0;
@@ -58,7 +64,7 @@ export function createCameraController(initialX: number, initialZ: number): Came
       camera.position.set(
         lookX + Math.sin(angle) * dist * CAMERA_DIST_XZ_FACTOR,
         dist * CAMERA_DIST_Y_FACTOR,
-        lookZ + Math.cos(angle) * dist * CAMERA_DIST_XZ_FACTOR
+        lookZ + Math.cos(angle) * dist * CAMERA_DIST_XZ_FACTOR,
       );
       camera.lookAt(lookX, CAMERA_LOOK_Y, lookZ);
     },

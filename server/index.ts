@@ -13,6 +13,6 @@ Bun.serve({
 
 const status = getProviderStatus();
 console.log(
-  `Cozy Cottage AI server listening on http://localhost:${PORT} (provider=${status.provider}, model=${status.model}, aiEnabled=${status.aiEnabled})`
+  `Cozy Cottage AI server listening on http://localhost:${PORT} (provider=${status.provider}, model=${status.model}, aiEnabled=${status.aiEnabled})`,
 );
 console.log(`SQLite DB: ${DB_PATH}`);

@@ -18,7 +18,9 @@ const DEFAULT_MODELS: Record<SupportedProvider, string> = {
 
 function hasApiKey(provider: SupportedProvider): boolean {
   if (provider === 'google') {
-    return Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim());
+    return Boolean(
+      process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim(),
+    );
   }
   return Boolean(process.env.AI_GATEWAY_API_KEY?.trim() || process.env.VERCEL_OIDC_TOKEN?.trim());
 }
@@ -30,7 +32,10 @@ function createModel(provider: SupportedProvider, modelName: string): LanguageMo
 function resolveDesired(characterId?: string): { provider: string; modelName: string } {
   const cfg = characterId ? getCharacterConfig(characterId) : undefined;
   const provider = (cfg?.provider || 'google').toLowerCase().trim();
-  const defaultModel = provider in DEFAULT_MODELS ? DEFAULT_MODELS[provider as SupportedProvider] : DEFAULT_MODELS.google;
+  const defaultModel =
+    provider in DEFAULT_MODELS
+      ? DEFAULT_MODELS[provider as SupportedProvider]
+      : DEFAULT_MODELS.google;
   return {
     provider,
     modelName: cfg?.model?.trim() || defaultModel,
@@ -47,7 +52,7 @@ export function resolveProviderModel(characterId?: string): ActiveModel | null {
 
   if (provider !== 'google' && provider !== 'gateway') {
     console.warn(
-      `[ai-provider] Unsupported provider "${provider}"${characterId ? ` for ${characterId}` : ''}, falling back to local utility AI.`
+      `[ai-provider] Unsupported provider "${provider}"${characterId ? ` for ${characterId}` : ''}, falling back to local utility AI.`,
     );
     return null;
   }

@@ -80,7 +80,7 @@ export default function CottageScene() {
       CAMERA_FOV,
       el.clientWidth / Math.max(1, el.clientHeight),
       CAMERA_NEAR,
-      CAMERA_FAR
+      CAMERA_FAR,
     );
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -158,7 +158,13 @@ export default function CottageScene() {
         const store = useGameStore.getState();
         const activeSim = residents[store.activeCharacterId];
         const cur = worldToTile(activeSim.x, activeSim.z);
-        activeSim.path = findPath(blocked, cur.c, cur.r, obj.interactSpot.col, obj.interactSpot.row);
+        activeSim.path = findPath(
+          blocked,
+          cur.c,
+          cur.r,
+          obj.interactSpot.col,
+          obj.interactSpot.row,
+        );
         activeSim.targetObj = obj;
         activeSim.action = null;
         activeSim.waveTimer = 0;
@@ -312,7 +318,11 @@ export default function CottageScene() {
             speaker.rotY = Math.atan2(listener.x - speaker.x, listener.z - speaker.z);
             listener.rotY = Math.atan2(speaker.x - listener.x, speaker.z - listener.z);
             useGameStore.getState().setThought(nextLine.line, nextLine.speakerId);
-            playTone(nextLine.speakerId === 'alex' ? 620 : 720, 0.06, useGameStore.getState().muted);
+            playTone(
+              nextLine.speakerId === 'alex' ? 620 : 720,
+              0.06,
+              useGameStore.getState().muted,
+            );
           }
         } else if (!socialInFlight) {
           socialCooldown = Math.max(0, socialCooldown - dt);
@@ -413,10 +423,9 @@ export default function CottageScene() {
                   }
 
                   for (const d of resDeltas) {
-                    const updated = rels.find(
-                      (r) => r.fromId === d.fromId && r.toId === d.toId
-                    );
-                    const deltaStr = d.affinityDelta >= 0 ? `+${d.affinityDelta}` : `${d.affinityDelta}`;
+                    const updated = rels.find((r) => r.fromId === d.fromId && r.toId === d.toId);
+                    const deltaStr =
+                      d.affinityDelta >= 0 ? `+${d.affinityDelta}` : `${d.affinityDelta}`;
                     const scoreStr = updated
                       ? `${updated.affinity >= 0 ? '+' : ''}${updated.affinity}`
                       : '';
@@ -495,7 +504,7 @@ export default function CottageScene() {
         focusSim.z,
         store.cameraYawDelta,
         dt,
-        input.isPanning()
+        input.isPanning(),
       );
 
       for (const sim of residentList) {
@@ -583,8 +592,8 @@ export default function CottageScene() {
             statusText:
               sim.waveTimer > 0
                 ? 'Chatting with friend...'
-                : sim.action?.obj.statusText ??
-                  (store.aiEnabled ? 'AI Mode — autonomous' : 'Manual Mode — click or use WASD'),
+                : (sim.action?.obj.statusText ??
+                  (store.aiEnabled ? 'AI Mode — autonomous' : 'Manual Mode — click or use WASD')),
           });
         }
       }

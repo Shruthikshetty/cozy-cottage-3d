@@ -8,32 +8,22 @@ import {
   type Needs,
   type ResidentConversationRequest,
   type ResidentConversationResponse,
-} from "../../shared/domain.ts";
-import {
-  DEFAULT_AFFINITY,
-  DEFAULT_RELATIONSHIP_LABEL,
-} from "../../shared/constants.ts";
+} from '../../shared/domain.ts';
+import { DEFAULT_AFFINITY, DEFAULT_RELATIONSHIP_LABEL } from '../../shared/constants.ts';
 
 // type -----------------------------
-export type {
-  ChatResponse,
-  DecideResponse,
-  MemorySnapshot,
-  ResidentConversationResponse,
-};
+export type { ChatResponse, DecideResponse, MemorySnapshot, ResidentConversationResponse };
 
 // utils -------------------------------
 export function pickLocalFallback(needs: Needs): DecideResponse {
-  return { ...pickUtilityAction(needs), source: "offline" };
+  return { ...pickUtilityAction(needs), source: 'offline' };
 }
 
-export async function requestAiDecision(
-  payload: DecideRequest,
-): Promise<DecideResponse> {
+export async function requestAiDecision(payload: DecideRequest): Promise<DecideResponse> {
   try {
-    const res = await fetch("/api/decide", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    const res = await fetch('/api/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -43,32 +33,26 @@ export async function requestAiDecision(
   }
 }
 
-export async function sendChatMessage(
-  payload: ChatRequest,
-): Promise<ChatResponse> {
+export async function sendChatMessage(payload: ChatRequest): Promise<ChatResponse> {
   try {
-    const res = await fetch("/api/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as ChatResponse;
   } catch {
     return {
-      say: "AI server offline — run `bun run server` to chat with memory.",
+      say: 'AI server offline — run `bun run server` to chat with memory.',
       actionId: null,
-      source: "offline",
+      source: 'offline',
     };
   }
 }
 
-export async function fetchMemorySnapshot(
-  characterId: string,
-): Promise<MemorySnapshot> {
-  const res = await fetch(
-    `/api/memory?characterId=${encodeURIComponent(characterId)}`,
-  );
+export async function fetchMemorySnapshot(characterId: string): Promise<MemorySnapshot> {
+  const res = await fetch(`/api/memory?characterId=${encodeURIComponent(characterId)}`);
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return (await res.json()) as MemorySnapshot;
 }
@@ -77,9 +61,9 @@ export async function requestResidentConversation(
   payload: ResidentConversationRequest,
 ): Promise<ResidentConversationResponse> {
   try {
-    const res = await fetch("/api/converse", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+    const res = await fetch('/api/converse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -90,41 +74,41 @@ export async function requestResidentConversation(
       lines: [
         {
           speakerId: payload.speakerId,
-          line: "Hey! Nice to catch a quick breather in the cottage.",
-          source: "fallback",
+          line: 'Hey! Nice to catch a quick breather in the cottage.',
+          source: 'fallback',
         },
         {
           speakerId: payload.listenerId,
-          line: "Yeah, let’s talk more once the server is back up.",
-          source: "fallback",
+          line: 'Yeah, let’s talk more once the server is back up.',
+          source: 'fallback',
         },
       ],
       relationships: [
         {
-          fromId: "alex",
-          toId: "maya",
+          fromId: 'alex',
+          toId: 'maya',
           affinity: DEFAULT_AFFINITY,
           label: DEFAULT_RELATIONSHIP_LABEL,
-          feeling: "",
+          feeling: '',
           conversationsCount: 0,
-          lastSummary: "Quick offline catch-up in the cottage.",
+          lastSummary: 'Quick offline catch-up in the cottage.',
           updatedAt: now,
         },
         {
-          fromId: "maya",
-          toId: "alex",
+          fromId: 'maya',
+          toId: 'alex',
           affinity: DEFAULT_AFFINITY,
           label: DEFAULT_RELATIONSHIP_LABEL,
-          feeling: "",
+          feeling: '',
           conversationsCount: 0,
-          lastSummary: "Quick offline catch-up in the cottage.",
+          lastSummary: 'Quick offline catch-up in the cottage.',
           updatedAt: now,
         },
       ],
       deltas: [],
-      summary: "Quick offline catch-up in the cottage.",
-      endedReason: "hard_cap",
-      source: "fallback",
+      summary: 'Quick offline catch-up in the cottage.',
+      endedReason: 'hard_cap',
+      source: 'fallback',
     };
   }
 }

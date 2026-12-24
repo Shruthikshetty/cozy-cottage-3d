@@ -65,10 +65,7 @@ const residentFinalTurnSchema = z.object({
   }),
 });
 
-function findUrgentNeedHint(
-  needs: Needs,
-  name: string
-): string | undefined {
+function findUrgentNeedHint(needs: Needs, name: string): string | undefined {
   if (needs.hunger < CONVO_BREAK_HUNGER_THRESHOLD) {
     return `${name}'s hunger is low (${Math.round(needs.hunger)}%) and needs to eat`;
   }
@@ -124,7 +121,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<DecideResponse
 
   const { char, ragText, recentText } = buildMemoryBlock(
     ctx.characterId,
-    `day ${ctx.day} routine needs mood`
+    `day ${ctx.day} routine needs mood`,
   );
 
   try {
@@ -150,7 +147,7 @@ export async function decideNextAction(ctx: TurnContext): Promise<DecideResponse
 }
 
 export async function chatWithResident(
-  ctx: TurnContext & { message: string }
+  ctx: TurnContext & { message: string },
 ): Promise<ChatResponse> {
   const userText = ctx.message.trim();
   const otherId = otherIdOf(ctx.characterId as CharacterId);
@@ -196,7 +193,7 @@ export async function chatWithResident(
  * each resident independently updates their own dynamic relationship feeling.
  */
 export async function converseResidents(
-  ctx: ResidentConversationRequest
+  ctx: ResidentConversationRequest,
 ): Promise<ResidentConversationResponse> {
   const starterId = ctx.speakerId as CharacterId;
   const responderId = ctx.listenerId as CharacterId;
@@ -218,7 +215,7 @@ export async function converseResidents(
 
   const maxTurns = Math.max(2, MAX_CONVERSATION_TURNS);
   const turnOrder: CharacterId[] = Array.from({ length: maxTurns }, (_, idx) =>
-    idx % 2 === 0 ? starterId : responderId
+    idx % 2 === 0 ? starterId : responderId,
   );
   const transcript: Array<{ speakerName: string; line: string }> = [];
   const lines: ResidentChatLine[] = [];
@@ -281,7 +278,10 @@ export async function converseResidents(
           spokenLine = object.line.trim() || spokenLine;
           residentWantsEnd = Boolean(object.endConversation);
           updates[currentId] = {
-            affinityDelta: Math.max(-15, Math.min(15, Math.round(object.relationshipUpdate.affinityDelta))),
+            affinityDelta: Math.max(
+              -15,
+              Math.min(15, Math.round(object.relationshipUpdate.affinityDelta)),
+            ),
             label: object.relationshipUpdate.label.trim() || relBefore[currentId].label,
             feeling: object.relationshipUpdate.feeling.trim(),
           };
@@ -330,9 +330,10 @@ export async function converseResidents(
     }
   }
 
-  const summary = transcript.length > 0
-    ? `${blocks[starterId].char.name} and ${blocks[responderId].char.name} exchanged messages about: "${transcript[0].line}"`
-    : fb.summary;
+  const summary =
+    transcript.length > 0
+      ? `${blocks[starterId].char.name} and ${blocks[responderId].char.name} exchanged messages about: "${transcript[0].line}"`
+      : fb.summary;
 
   const deltas: ResidentConversationResponse['deltas'] = [];
   for (const id of [starterId, responderId]) {

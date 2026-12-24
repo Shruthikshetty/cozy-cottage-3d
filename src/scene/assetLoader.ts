@@ -96,7 +96,10 @@ export const FURNITURE_MODELS: Record<ActionId, ModelSpec> = {
   },
 };
 
-export const PROP_MODELS: Record<'tree' | 'mailbox' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile', ModelSpec> = {
+export const PROP_MODELS: Record<
+  'tree' | 'mailbox' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile',
+  ModelSpec
+> = {
   tree: {
     url: treeUrl,
     targetSize: [1.9, 2.35, 1.9],
@@ -218,11 +221,7 @@ export async function loadNormalizedModel(spec: ModelSpec): Promise<LoadedModelR
   scaledBox.getCenter(scaledCenter);
 
   // Move so bottom sits on y = 0 and X/Z are centered on the wrapper origin.
-  pivot.position.set(
-    -scaledCenter.x,
-    -scaledBox.min.y + (spec.yOffset ?? 0),
-    -scaledCenter.z
-  );
+  pivot.position.set(-scaledCenter.x, -scaledBox.min.y + (spec.yOffset ?? 0), -scaledCenter.z);
 
   const wrapper = new THREE.Group();
   wrapper.add(pivot);

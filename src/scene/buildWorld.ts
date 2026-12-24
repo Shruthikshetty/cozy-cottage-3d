@@ -28,12 +28,20 @@ import {
 } from '../constants/world.ts';
 import { FURNITURE_CATALOG } from '../data/furnitureCatalog.ts';
 import { tileToWorld } from '../data/houseLayout.ts';
-import { FURNITURE_MODELS, PROP_MODELS, loadNormalizedModel, type ModelSpec } from './assetLoader.ts';
+import {
+  FURNITURE_MODELS,
+  PROP_MODELS,
+  loadNormalizedModel,
+  type ModelSpec,
+} from './assetLoader.ts';
 import { createFloorTexture } from './builders.ts';
 
 export interface LampController {
   toggle: () => void;
-  setLight: (light: THREE.PointLight | undefined, emissiveMats: THREE.MeshStandardMaterial[]) => void;
+  setLight: (
+    light: THREE.PointLight | undefined,
+    emissiveMats: THREE.MeshStandardMaterial[],
+  ) => void;
 }
 
 export interface WorldRefs {
@@ -47,7 +55,7 @@ export interface WorldRefs {
 export function buildWorld(
   scene: THREE.Scene,
   grid: number[][],
-  isDisposed: () => boolean
+  isDisposed: () => boolean,
 ): WorldRefs {
   const disposableGeometries: THREE.BufferGeometry[] = [];
   const disposableMaterials: THREE.Material[] = [];
@@ -69,7 +77,7 @@ export function buildWorld(
   const mountModel = (
     targetGroup: THREE.Group,
     spec: ModelSpec,
-    onLoaded?: (res: Awaited<ReturnType<typeof loadNormalizedModel>>) => void
+    onLoaded?: (res: Awaited<ReturnType<typeof loadNormalizedModel>>) => void,
   ) => {
     void loadNormalizedModel(spec)
       .then((res) => {
@@ -85,7 +93,7 @@ export function buildWorld(
   const hemi = new THREE.HemisphereLight(
     SCENE_COLORS.hemiSky,
     SCENE_COLORS.hemiGround,
-    HEMI_INTENSITY
+    HEMI_INTENSITY,
   );
   const sun = new THREE.DirectionalLight(SCENE_COLORS.sun, SUN_INTENSITY);
   sun.position.set(11, 19, 10);
@@ -102,7 +110,7 @@ export function buildWorld(
 
   const apron = new THREE.Mesh(
     trackGeo(new THREE.PlaneGeometry(80, 80)),
-    trackMat(new THREE.MeshStandardMaterial({ color: SCENE_COLORS.apron, roughness: 0.95 }))
+    trackMat(new THREE.MeshStandardMaterial({ color: SCENE_COLORS.apron, roughness: 0.95 })),
   );
   apron.rotation.x = -Math.PI / 2;
   apron.position.y = -0.065;
@@ -116,23 +124,21 @@ export function buildWorld(
   const floorMats: Record<number, THREE.MeshStandardMaterial> = {
     [TILE_TYPE.wood]: trackMat(new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.72 })),
     [TILE_TYPE.kitchen]: trackMat(
-      new THREE.MeshStandardMaterial({ map: kitchenTex, roughness: 0.5 })
+      new THREE.MeshStandardMaterial({ map: kitchenTex, roughness: 0.5 }),
     ),
-    [TILE_TYPE.stone]: trackMat(
-      new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.85 })
-    ),
+    [TILE_TYPE.stone]: trackMat(new THREE.MeshStandardMaterial({ map: stoneTex, roughness: 0.85 })),
   };
   const grassLight = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassLight, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassLight, roughness: 0.92 }),
   );
   const grassDark = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassDark, roughness: 0.92 })
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.grassDark, roughness: 0.92 }),
   );
   const wallSideMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallSide, roughness: 0.82 })
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallSide, roughness: 0.82 }),
   );
   const wallCapMat = trackMat(
-    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallCap, roughness: 0.85 })
+    new THREE.MeshStandardMaterial({ color: SCENE_COLORS.wallCap, roughness: 0.85 }),
   );
 
   const clickableFloors: THREE.Mesh[] = [];
@@ -257,8 +263,14 @@ export function buildWorld(
     }
 
     const hitBox = new THREE.Mesh(
-      trackGeo(new THREE.BoxGeometry(obj.w * FURN_HITBOX_SCALE, FURN_HITBOX_HEIGHT, obj.h * FURN_HITBOX_SCALE)),
-      hiddenHitMat
+      trackGeo(
+        new THREE.BoxGeometry(
+          obj.w * FURN_HITBOX_SCALE,
+          FURN_HITBOX_HEIGHT,
+          obj.h * FURN_HITBOX_SCALE,
+        ),
+      ),
+      hiddenHitMat,
     );
     hitBox.position.set(cx, 0.7, cz);
     hitBox.userData = { obj, group: furnGroup };
@@ -287,8 +299,8 @@ export function buildWorld(
         side: THREE.DoubleSide,
         transparent: true,
         opacity: 0,
-      })
-    )
+      }),
+    ),
   );
   marker.rotation.x = -Math.PI / 2;
   marker.position.y = 0.06;

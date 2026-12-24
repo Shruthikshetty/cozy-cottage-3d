@@ -52,8 +52,16 @@ export function formatClock12(timeMinutes: number): string {
  */
 export function pickUtilityAction(needs: Needs): UtilityDecision {
   const entries: Array<{ val: number; actionId: ActionId; say: string }> = [
-    { val: needs.hunger, actionId: needs.hunger < 45 ? 'stove' : 'fridge', say: 'Time for a bite!' },
-    { val: needs.energy, actionId: needs.energy < 50 ? 'bed' : 'sofa', say: 'Could use a quick rest.' },
+    {
+      val: needs.hunger,
+      actionId: needs.hunger < 45 ? 'stove' : 'fridge',
+      say: 'Time for a bite!',
+    },
+    {
+      val: needs.energy,
+      actionId: needs.energy < 50 ? 'bed' : 'sofa',
+      say: 'Could use a quick rest.',
+    },
     { val: needs.hygiene, actionId: 'bathtub', say: 'A warm bath sounds nice.' },
     { val: needs.fun, actionId: needs.fun < 40 ? 'tv' : 'bench', say: 'Taking a little break.' },
   ];

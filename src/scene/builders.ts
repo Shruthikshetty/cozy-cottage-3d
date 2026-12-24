@@ -5,7 +5,7 @@ function stdMat(
   color: number,
   roughness = 0.72,
   metalness = 0.04,
-  extra: THREE.MeshStandardMaterialParameters = {}
+  extra: THREE.MeshStandardMaterialParameters = {},
 ): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
 }
@@ -20,7 +20,7 @@ function addBox(
   z: number,
   mat: THREE.Material,
   cast = true,
-  receive = true
+  receive = true,
 ): THREE.Mesh {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
@@ -43,7 +43,12 @@ export function createFloorTexture(type: FloorTextureType): THREE.CanvasTexture 
     ctx.fillRect(0, 0, 128, 128);
     for (let i = 0; i < 160; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(116,178,96,0.35)' : 'rgba(62,112,58,0.28)';
-      ctx.fillRect(Math.random() * 128, Math.random() * 128, 4 + Math.random() * 4, 4 + Math.random() * 4);
+      ctx.fillRect(
+        Math.random() * 128,
+        Math.random() * 128,
+        4 + Math.random() * 4,
+        4 + Math.random() * 4,
+      );
     }
   } else if (type === 'wood') {
     ctx.fillStyle = '#e8c391';
@@ -95,7 +100,7 @@ export interface CharacterOptions {
 
 export function buildCharacterMesh(
   outfit: Outfit,
-  options: CharacterOptions = {}
+  options: CharacterOptions = {},
 ): { group: THREE.Group; parts: CharacterParts } {
   const isFemale = options.variant === 'female';
   const group = new THREE.Group();
@@ -123,15 +128,12 @@ export function buildCharacterMesh(
     0,
     0.66,
     0,
-    shirtMat
+    shirtMat,
   );
 
   if (isFemale) {
     // Cozy flared skirt silhouette.
-    const skirt = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.26, 0.24, 12),
-      pantsMat
-    );
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.26, 0.24, 12), pantsMat);
     skirt.position.set(0, 0.42, 0);
     skirt.castShadow = true;
     skirt.receiveShadow = true;
@@ -159,7 +161,7 @@ export function buildCharacterMesh(
 
   const hairCap = new THREE.Mesh(
     new THREE.SphereGeometry(0.235, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
-    hairMat
+    hairMat,
   );
   hairCap.position.set(0, 1.14, -0.02);
   hairCap.rotation.x = -0.18;
@@ -199,7 +201,7 @@ export function buildCharacterMesh(
   const plumbobEmissive = isFemale ? 0xdb2777 : 0x16a34a;
   const plumbob = new THREE.Mesh(
     new THREE.OctahedronGeometry(0.16),
-    stdMat(plumbobColor, 0.2, 0.1, { emissive: plumbobEmissive, emissiveIntensity: 0.7 })
+    stdMat(plumbobColor, 0.2, 0.1, { emissive: plumbobEmissive, emissiveIntensity: 0.7 }),
   );
   plumbob.scale.set(0.72, 1.38, 0.72);
   plumbob.position.y = 1.72;

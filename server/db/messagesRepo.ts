@@ -21,7 +21,7 @@ export function addMessage(characterId: string, role: MessageRole, content: stri
 export function getMessageCount(characterId: string): number {
   const row = db
     .query<{ count: number }, [string]>(
-      'SELECT COUNT(*) as count FROM messages WHERE character_id = ?'
+      'SELECT COUNT(*) as count FROM messages WHERE character_id = ?',
     )
     .get(characterId);
   return row?.count ?? 0;
@@ -30,7 +30,7 @@ export function getMessageCount(characterId: string): number {
 export function getRecentMessages(characterId: string, limit = 30): MessageRow[] {
   const rows = db
     .query<MessageRow, [string, number]>(
-      'SELECT * FROM messages WHERE character_id = ? ORDER BY id DESC LIMIT ?'
+      'SELECT * FROM messages WHERE character_id = ? ORDER BY id DESC LIMIT ?',
     )
     .all(characterId, limit);
   return rows.reverse();
@@ -38,7 +38,7 @@ export function getRecentMessages(characterId: string, limit = 30): MessageRow[]
 
 export function getAllMessagesForCompression(
   characterId: string,
-  keepRecent: number
+  keepRecent: number,
 ): MessageRow[] {
   const all = db
     .query<MessageRow, [string]>('SELECT * FROM messages WHERE character_id = ? ORDER BY id ASC')

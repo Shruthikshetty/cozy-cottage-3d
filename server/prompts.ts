@@ -1,9 +1,4 @@
-import {
-  ACTION_IDS,
-  formatClock24,
-  type Needs,
-  type RelationshipState,
-} from '../shared/domain.ts';
+import { ACTION_IDS, formatClock24, type Needs, type RelationshipState } from '../shared/domain.ts';
 import { MAX_PERSONALITY_CHARS, MAX_SHORT_TERM_CHARS } from '../shared/constants.ts';
 import { CHARACTER_CONFIGS } from './characters.config.ts';
 import type { CharacterRow, LongTermMemoryRow, MessageRow } from './types.ts';
@@ -28,10 +23,7 @@ export function getOtherHousemateNames(characterId: string): string[] {
     .map((c) => c.name);
 }
 
-export function buildHousematesLine(
-  characterId: string,
-  rel?: RelationshipState | null
-): string {
+export function buildHousematesLine(characterId: string, rel?: RelationshipState | null): string {
   const others = Object.values(CHARACTER_CONFIGS)
     .filter((c) => c.id !== characterId)
     .map((p) => {
@@ -53,7 +45,7 @@ function formatRoleLabel(role: MessageRow['role'], charName?: string): string {
 export function formatMemoryContext(
   rag: LongTermMemoryRow[],
   recent: MessageRow[],
-  charName?: string
+  charName?: string,
 ) {
   return {
     ragText: rag.length > 0 ? rag.map((r) => `- ${r.content}`).join('\n') : '(none)',
@@ -69,7 +61,7 @@ export function buildDecisionPrompt(
   ctx: TurnContext,
   ragText: string,
   recentText: string,
-  rel?: RelationshipState | null
+  rel?: RelationshipState | null,
 ): string {
   return [
     `You are ${char.name} living in a cozy 3D cottage owned by the Cottage Owner (the player). Pick ONE next action id and a very short thought (<= 10 words). Prioritize any need below 45 (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub).`,
@@ -88,7 +80,7 @@ export function buildChatPrompt(
   ragText: string,
   recentText: string,
   userText: string,
-  rel?: RelationshipState | null
+  rel?: RelationshipState | null,
 ): string {
   const housemateNames = getOtherHousemateNames(ctx.characterId);
   const notHousemateRule =
@@ -123,7 +115,8 @@ export function buildResidentTurnPrompt(input: {
   isFinalTurn: boolean;
   urgentNeedHint?: string;
 }): string {
-  const { speaker, otherName, rel, transcriptLines, isOpening, isFinalTurn, urgentNeedHint } = input;
+  const { speaker, otherName, rel, transcriptLines, isOpening, isFinalTurn, urgentNeedHint } =
+    input;
   const { energy, hunger, fun, hygiene } = input.needs;
   const transcriptText =
     transcriptLines.length > 0

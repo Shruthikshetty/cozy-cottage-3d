@@ -15,7 +15,7 @@ export function json(data: unknown, status = 200): Response {
 
 export async function parseJson<T extends z.ZodTypeAny>(
   req: Request,
-  schema: T
+  schema: T,
 ): Promise<{ ok: true; data: z.infer<T> } | { ok: false; response: Response }> {
   let raw: unknown;
   try {

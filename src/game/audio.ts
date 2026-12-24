@@ -5,11 +5,13 @@ export function playTone(
   dur: number,
   muted: boolean,
   type: OscillatorType = 'sine',
-  vol = 0.05
+  vol = 0.05,
 ): void {
   if (muted) return;
   if (!audioCtx) {
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AC =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (AC) audioCtx = new AC();
   }
   if (!audioCtx) return;
