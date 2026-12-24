@@ -8,6 +8,7 @@ export const ACTION_IDS = [
   'fridge',
   'stove',
   'bench',
+  'mailbox',
 ] as const;
 
 export type ActionId = (typeof ACTION_IDS)[number];

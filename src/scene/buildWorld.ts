@@ -13,7 +13,6 @@ import {
   LAMP_ON_EMISSIVE_INTENSITY,
   LAMP_ON_INTENSITY,
   LIVING_RUG_POS,
-  MAILBOX_POS,
   MARKER_INNER_RADIUS,
   MARKER_OUTER_RADIUS,
   ROWS,
@@ -305,11 +304,6 @@ export function buildWorld(
   bedRugGroup.position.set(...BED_RUG_POS);
   scene.add(bedRugGroup);
   mountModel(bedRugGroup, PROP_MODELS.bedRug);
-
-  const mailbox = new THREE.Group();
-  mailbox.position.set(...MAILBOX_POS);
-  scene.add(mailbox);
-  mountModel(mailbox, PROP_MODELS.mailbox);
 
   for (const [fx, fz] of FLOWER_BUSH_SPOTS) {
     const bushGroup = new THREE.Group();

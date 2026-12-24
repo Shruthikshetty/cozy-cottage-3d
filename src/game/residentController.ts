@@ -5,6 +5,7 @@ import { CHARACTER_HITBOX_SIZE } from '../constants/world.ts';
 import { OUTFITS_BY_VARIANT, type FurnitureItem } from '../data/furnitureCatalog.ts';
 import { tileToWorld, type WorldPoint } from '../data/houseLayout.ts';
 import { buildCharacterMesh, type CharacterParts } from '../scene/builders.ts';
+import { applyInteractionPose } from './interactionPoses.ts';
 
 export interface ResidentSim {
   id: CharacterId;
@@ -77,12 +78,18 @@ export function animateResident(
   dt: number,
   now: number,
 ): void {
+  const actionId = sim.action?.obj.id;
+  sim.group.rotation.order = 'YXZ';
+
   if (sim.waveTimer > 0) {
     sim.parts.leftLeg.rotation.x *= 0.8;
     sim.parts.rightLeg.rotation.x *= 0.8;
     sim.parts.leftArm.rotation.x *= 0.8;
     sim.parts.rightArm.rotation.x = -2.1 + Math.sin(now * 0.015) * 0.35;
     sim.group.position.set(sim.x, 0.05, sim.z);
+    sim.group.rotation.set(0, sim.rotY, 0);
+  } else if (applyInteractionPose(actionId, sim, now)) {
+    // Pose handled by interactionPoses.ts
   } else if (moving) {
     sim.walkPhase += dt * 11;
     const swing = Math.sin(sim.walkPhase) * 0.52;
@@ -91,16 +98,21 @@ export function animateResident(
     sim.parts.leftArm.rotation.x = -swing * 0.7;
     sim.parts.rightArm.rotation.x = swing * 0.7;
     sim.group.position.set(sim.x, 0.05 + Math.abs(Math.sin(sim.walkPhase)) * 0.04, sim.z);
+    sim.group.rotation.set(0, sim.rotY, 0);
   } else {
     sim.parts.leftLeg.rotation.x *= 0.8;
     sim.parts.rightLeg.rotation.x *= 0.8;
     sim.parts.leftArm.rotation.x *= 0.8;
     sim.parts.rightArm.rotation.x *= 0.8;
     sim.group.position.set(sim.x, 0.05, sim.z);
+    sim.group.rotation.set(0, sim.rotY, 0);
   }
 
-  sim.group.rotation.y = sim.rotY;
-  sim.hitBox.position.set(sim.x, 0.75, sim.z);
+  sim.hitBox.position.set(
+    sim.group.position.x,
+    sim.group.position.y + 0.7,
+    sim.group.position.z,
+  );
 
   const bobScale = isActive ? 1.08 : 0.78;
   sim.parts.plumbob.scale.set(0.72 * bobScale, 1.38 * bobScale, 0.72 * bobScale);

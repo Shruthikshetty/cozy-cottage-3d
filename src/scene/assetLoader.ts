@@ -94,20 +94,20 @@ export const FURNITURE_MODELS: Record<ActionId, ModelSpec> = {
     fitMode: 'contain',
     rotationY: Math.PI,
   },
+  mailbox: {
+    url: mailboxUrl,
+    targetSize: [0.48, 0.95, 0.48],
+    fitMode: 'contain',
+  },
 };
 
 export const PROP_MODELS: Record<
-  'tree' | 'mailbox' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile',
+  'tree' | 'flowerBush' | 'livingRug' | 'bedRug' | 'bathTile',
   ModelSpec
 > = {
   tree: {
     url: treeUrl,
     targetSize: [1.9, 2.35, 1.9],
-    fitMode: 'contain',
-  },
-  mailbox: {
-    url: mailboxUrl,
-    targetSize: [0.48, 0.95, 0.48],
     fitMode: 'contain',
   },
   flowerBush: {
