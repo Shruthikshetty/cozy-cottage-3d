@@ -7,6 +7,11 @@ export const SPEED_MULTIPLIER_2X = 1.35;
 export const TIME_MINUTES_PER_SIM_SEC = 8;
 export const NEED_DECAY_PER_SIM_SEC = 0.45;
 export const ENERGY_DECAY_PER_SIM_SEC = 0.18;
+export const SICK_ENERGY_DRAIN_PER_SIM_SEC = 0.09;
+export const SICK_HYGIENE_THRESHOLD = 15;
+export const SICK_RECOVERY_HYGIENE_THRESHOLD = 45;
+export const PASS_OUT_RECOVERY_ENERGY = 25;
+export const PASS_OUT_ENERGY_RECOVERY_PER_SIM_SEC = 0.7;
 export const PATH_COLLISION_RADIUS = 0.28;
 
 export const AI_IDLE_COOLDOWN_SEC = 9;

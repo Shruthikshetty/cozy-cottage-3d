@@ -30,6 +30,7 @@ export interface CharacterHudState {
   statusText: string;
   thoughtText: string | null;
   needs: Needs;
+  isSick: boolean;
   pendingActionId: ActionId | null;
 }
 
@@ -66,7 +67,7 @@ export interface GameState {
   syncClock: (patch: { day: number; timeMinutes: number }) => void;
   syncCharacterHud: (
     characterId: CharacterId,
-    patch: Partial<Pick<CharacterHudState, 'needs' | 'statusText'>>,
+    patch: Partial<Pick<CharacterHudState, 'needs' | 'statusText' | 'isSick'>>,
   ) => void;
 }
 
@@ -80,6 +81,7 @@ function createInitialCharacters(): Record<CharacterId, CharacterHudState> {
       statusText: 'AI Mode — autonomous',
       thoughtText: null,
       needs: { ...meta.initialNeeds },
+      isSick: false,
       pendingActionId: null,
     };
   }

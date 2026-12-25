@@ -29,6 +29,7 @@ const colorFor = (v: number): string =>
 export default function NeedsHud() {
   const activeCharacterId = useGameStore((s) => s.activeCharacterId);
   const char = useGameStore((s) => s.characters[s.activeCharacterId]);
+  const characters = useGameStore((s) => s.characters);
   const relationships = useGameStore((s) => s.relationships);
   const chatBusy = useGameStore((s) => s.chatBusy);
   const setActiveCharacter = useGameStore((s) => s.setActiveCharacter);
@@ -115,6 +116,11 @@ export default function NeedsHud() {
                     title={`Control ${item.name}`}
                   >
                     {item.name}
+                    {characters[item.id].isSick && (
+                      <span className="ml-1" role="img" aria-label={`${item.name} is sick`}>
+                        🤒
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -130,6 +136,14 @@ export default function NeedsHud() {
               <span className={`px-2 py-0.5 rounded-full font-semibold mr-2 ${accent.badge}`}>
                 {mood}
               </span>
+              {char.isSick && (
+                <span
+                  className="px-2 py-0.5 rounded-full font-semibold mr-2 bg-amber-500/15 text-amber-200"
+                  title="Sick: needs a bath and extra rest"
+                >
+                  🤒 Sick
+                </span>
+              )}
               <span className="text-slate-300">
                 {char.thoughtText ? `“${char.thoughtText}”` : char.statusText}
               </span>

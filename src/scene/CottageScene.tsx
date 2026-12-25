@@ -8,7 +8,7 @@ import {
   CONVO_BREAK_HYGIENE_THRESHOLD,
   MINUTES_PER_DAY,
 } from '../../shared/constants.ts';
-import type { CharacterId, Needs } from '../../shared/domain.ts';
+import type { ActionId, CharacterId, Needs } from '../../shared/domain.ts';
 import {
   AI_IDLE_COOLDOWN_SEC,
   AI_INTERRUPT_COOLDOWN_SEC,
@@ -28,7 +28,12 @@ import {
   MARKER_FADE_RATE,
   MAX_DT_SEC,
   NEED_DECAY_PER_SIM_SEC,
+  PASS_OUT_ENERGY_RECOVERY_PER_SIM_SEC,
+  PASS_OUT_RECOVERY_ENERGY,
   RESIDENT_MOVE_SPEED,
+  SICK_ENERGY_DRAIN_PER_SIM_SEC,
+  SICK_HYGIENE_THRESHOLD,
+  SICK_RECOVERY_HYGIENE_THRESHOLD,
   SCENE_COLORS,
   SOCIAL_COOLDOWN_INIT_SEC,
   SOCIAL_COOLDOWN_REPEAT_SEC,
@@ -184,6 +189,7 @@ export default function CottageScene() {
       onClickFurniture: (obj) => {
         const store = useGameStore.getState();
         const activeSim = residents[store.activeCharacterId];
+        if (activeSim.isPassedOut) return;
         const occupant = getOccupant(obj.id, activeSim.id);
         if (occupant) {
           store.setThought(
@@ -212,6 +218,7 @@ export default function CottageScene() {
       onClickFloor: (col, row) => {
         const store = useGameStore.getState();
         const activeSim = residents[store.activeCharacterId];
+        if (activeSim.isPassedOut) return;
         const cur = worldToTile(activeSim.x, activeSim.z);
         activeSim.path = findPath(blocked, cur.c, cur.r, col, row);
         activeSim.targetObj = null;
@@ -287,7 +294,7 @@ export default function CottageScene() {
         const charState = store.characters[sim.id];
         applyResidentOutfit(sim, charState.outfitIdx);
 
-        if (charState.pendingActionId) {
+        if (charState.pendingActionId && !sim.isPassedOut) {
           const actionId = store.consumeQueuedAction(sim.id);
           const resolvedId = actionId ? resolveOwnBed(sim.id, actionId) : actionId;
           const found = FURNITURE_CATALOG.find((item) => item.id === resolvedId);
@@ -300,7 +307,9 @@ export default function CottageScene() {
         }
 
         let moving = false;
-        if (sim.waveTimer > 0 && store.speed > 0) {
+        if (sim.isPassedOut) {
+          moving = false;
+        } else if (sim.waveTimer > 0 && store.speed > 0) {
           sim.waveTimer = Math.max(0, sim.waveTimer - dt);
         } else if (sim.id === activeId && !store.aiEnabled && hasMoveKey && store.speed > 0) {
           moving = true;
@@ -413,6 +422,10 @@ export default function CottageScene() {
           const alexNeeds = store.characters.alex.needs;
           const mayaNeeds = store.characters.maya.needs;
           const hasUrgentNeed =
+            alex.isPassedOut ||
+            maya.isPassedOut ||
+            alex.isSick ||
+            maya.isSick ||
             alexNeeds.hunger < CONVO_BREAK_HUNGER_THRESHOLD ||
             alexNeeds.energy < CONVO_BREAK_ENERGY_THRESHOLD ||
             alexNeeds.hygiene < CONVO_BREAK_HYGIENE_THRESHOLD ||
@@ -589,6 +602,7 @@ export default function CottageScene() {
         if (
           store.aiEnabled &&
           store.speed > 0 &&
+          !sim.isPassedOut &&
           !movingMap[sim.id] &&
           !sim.action &&
           !sim.targetObj &&
@@ -610,13 +624,23 @@ export default function CottageScene() {
               .then((res) => {
                 const latest = useGameStore.getState();
                 if (!latest.aiEnabled) return;
-                latest.setThought(res.say, sim.id);
+                const actionId: ActionId = sim.isSick
+                  ? latest.characters[sim.id].needs.energy < 55
+                    ? 'bed'
+                    : 'bathtub'
+                  : res.actionId;
+                const thought = sim.isSick
+                  ? actionId === 'bed'
+                    ? 'Feeling unwell — going to rest.'
+                    : 'Feeling unwell — going to take a bath.'
+                  : res.say;
+                latest.setThought(thought, sim.id);
                 latest.addLog({
                   kind: 'think',
                   characterId: sim.id,
-                  source: res.source,
-                  actionId: res.actionId,
-                  text: res.say,
+                  source: sim.isSick ? 'needs' : res.source,
+                  actionId,
+                  text: thought,
                 });
                 if (res.compressed) {
                   latest.addLog({
@@ -626,9 +650,15 @@ export default function CottageScene() {
                     text: COMPRESSION_LOG_TEXT,
                   });
                 }
-                const resolvedActionId = resolveOwnBed(sim.id, res.actionId);
+                const resolvedActionId = resolveOwnBed(sim.id, actionId);
                 const obj = FURNITURE_CATALOG.find((item) => item.id === resolvedActionId);
-                if (obj && sim.path.length === 0 && !sim.action && sim.waveTimer <= 0) {
+                if (
+                  obj &&
+                  !sim.isPassedOut &&
+                  sim.path.length === 0 &&
+                  !sim.action &&
+                  sim.waveTimer <= 0
+                ) {
                   navigateToFurniture(sim, obj, sim.id === latest.activeCharacterId);
                 }
               })
@@ -654,7 +684,10 @@ export default function CottageScene() {
         for (const sim of residentList) {
           const needs: Needs = { ...store.characters[sim.id].needs };
           for (const k of Object.keys(needs) as Array<keyof Needs>) {
-            const rate = k === 'energy' ? ENERGY_DECAY_PER_SIM_SEC : NEED_DECAY_PER_SIM_SEC;
+            const rate =
+              k === 'energy'
+                ? ENERGY_DECAY_PER_SIM_SEC + (sim.isSick ? SICK_ENERGY_DRAIN_PER_SIM_SEC : 0)
+                : NEED_DECAY_PER_SIM_SEC;
             needs[k] = Math.max(0, needs[k] - sDt * rate);
           }
           if (sim.action && sim.action.obj.duration) {
@@ -667,13 +700,65 @@ export default function CottageScene() {
             }
             if (sim.action.t >= sim.action.obj.duration) sim.action = null;
           }
+          if (!sim.isSick && needs.hygiene <= SICK_HYGIENE_THRESHOLD) {
+            sim.isSick = true;
+            store.setThought('Feeling sick — a bath should help.', sim.id);
+            store.addLog({
+              kind: 'think',
+              characterId: sim.id,
+              source: 'needs',
+              text: `${sim.name} got sick from poor hygiene and is losing energy faster.`,
+            });
+          } else if (sim.isSick && needs.hygiene >= SICK_RECOVERY_HYGIENE_THRESHOLD) {
+            sim.isSick = false;
+            store.setThought('Feeling better after a bath.', sim.id);
+            store.addLog({
+              kind: 'think',
+              characterId: sim.id,
+              source: 'needs',
+              text: `${sim.name} recovered after getting clean.`,
+            });
+          }
+          if (!sim.isPassedOut && needs.energy <= 0) {
+            sim.isPassedOut = true;
+            sim.action = null;
+            sim.path = [];
+            sim.targetObj = null;
+            sim.waveTimer = 0;
+            store.setThought('Passed out from exhaustion — resting...', sim.id);
+            store.addLog({
+              kind: 'think',
+              characterId: sim.id,
+              source: 'needs',
+              text: `${sim.name} passed out from exhaustion and will rest until they recover some energy.`,
+            });
+          } else if (sim.isPassedOut) {
+            needs.energy = Math.min(
+              PASS_OUT_RECOVERY_ENERGY,
+              needs.energy + PASS_OUT_ENERGY_RECOVERY_PER_SIM_SEC * sDt,
+            );
+            if (needs.energy >= PASS_OUT_RECOVERY_ENERGY) {
+              sim.isPassedOut = false;
+              store.setThought('Waking up after passing out.', sim.id);
+              store.addLog({
+                kind: 'think',
+                characterId: sim.id,
+                source: 'needs',
+                text: `${sim.name} woke up after recovering some energy.`,
+              });
+            }
+          }
           store.syncCharacterHud(sim.id, {
             needs,
-            statusText:
-              sim.waveTimer > 0
-                ? 'Chatting with friend...'
-                : (sim.action?.obj.statusText ??
-                  (store.aiEnabled ? 'AI Mode — autonomous' : 'Manual Mode — click or use WASD')),
+            isSick: sim.isSick,
+            statusText: sim.isPassedOut
+              ? 'Passed out — recovering energy...'
+              : sim.isSick
+                ? 'Sick — take a bath'
+                : sim.waveTimer > 0
+                  ? 'Chatting with friend...'
+                  : (sim.action?.obj.statusText ??
+                    (store.aiEnabled ? 'AI Mode — autonomous' : 'Manual Mode — click or use WASD')),
           });
         }
       }

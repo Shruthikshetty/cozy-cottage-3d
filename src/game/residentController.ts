@@ -23,6 +23,8 @@ export interface ResidentSim {
   waveTimer: number;
   aiCooldown: number;
   aiInFlight: boolean;
+  isSick: boolean;
+  isPassedOut: boolean;
 }
 
 export function spawnResident(scene: THREE.Scene, id: CharacterId): ResidentSim {
@@ -58,6 +60,8 @@ export function spawnResident(scene: THREE.Scene, id: CharacterId): ResidentSim 
     waveTimer: 0,
     aiCooldown: meta.initialAiCooldown,
     aiInFlight: false,
+    isSick: false,
+    isPassedOut: false,
   };
 }
 
@@ -81,7 +85,14 @@ export function animateResident(
   const actionId = sim.action?.obj.id;
   sim.group.rotation.order = 'YXZ';
 
-  if (sim.waveTimer > 0) {
+  if (sim.isPassedOut) {
+    sim.parts.leftLeg.rotation.x = 0;
+    sim.parts.rightLeg.rotation.x = 0;
+    sim.parts.leftArm.rotation.x = 0.4;
+    sim.parts.rightArm.rotation.x = 0.4;
+    sim.group.position.set(sim.x, 0.35, sim.z);
+    sim.group.rotation.set(-Math.PI / 2, sim.rotY, 0);
+  } else if (sim.waveTimer > 0) {
     sim.parts.leftLeg.rotation.x *= 0.8;
     sim.parts.rightLeg.rotation.x *= 0.8;
     sim.parts.leftArm.rotation.x *= 0.8;
@@ -110,11 +121,12 @@ export function animateResident(
 
   sim.hitBox.position.set(
     sim.group.position.x,
-    sim.group.position.y + 0.7,
+    sim.group.position.y + (sim.isPassedOut ? 0.25 : 0.7),
     sim.group.position.z,
   );
 
   const bobScale = isActive ? 1.08 : 0.78;
+  sim.parts.plumbob.visible = !sim.isPassedOut;
   sim.parts.plumbob.scale.set(0.72 * bobScale, 1.38 * bobScale, 0.72 * bobScale);
   sim.parts.plumbob.rotation.y = now * 0.0025 + (isActive ? 0 : 1.2);
   sim.parts.plumbob.position.y = 1.72 + Math.sin(now * 0.003 + (isActive ? 0 : 2)) * 0.06;
