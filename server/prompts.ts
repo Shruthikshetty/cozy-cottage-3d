@@ -64,7 +64,12 @@ export function buildDecisionPrompt(
   rel?: RelationshipState | null,
 ): string {
   return [
-    `You are ${char.name} living in a cozy 3D cottage owned by the Cottage Owner (the player). Pick ONE next action id and a very short thought (<= 10 words). Prioritize any need below 45 (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub).`,
+    `You are ${char.name} living in a cozy 3D cottage owned by the Cottage Owner (the player). Decide your next immediate action and your raw, candid internal thought.`,
+    `Decision guidelines:`,
+    `- Pick ONE next action id from available objects (e=bed/sofa, h=stove/fridge, f=tv/bench, y=bathtub). Prioritize any need below 45, but let your current mood and habits guide your choice.`,
+    `- Internal thought ("say"): Must be a spontaneous, candid thought or muttered remark (<= 10 words or one punchy clause).`,
+    `- NEVER narrate numerical stats, game meters, or system variables (BANNED: "My hunger is 30", "I need to increase fun", "Low energy"). Express somatic human impulses (e.g. "Starving, time for garlic toast.", "Brain is fried, need fresh air.", "Need to sink into a warm bath.", "Just five more minutes on the sofa.").`,
+    `- Reflect your authentic voice: Alex is dry, grounded, and slightly over-analytical; Maya is expressive, perceptive, and creative.`,
     `Housemates: ${buildHousematesLine(ctx.characterId, rel)}`,
     `Persona: ${char.personality}`,
     `STM: ${char.short_term_memory || '(empty)'}`,
@@ -90,7 +95,11 @@ export function buildChatPrompt(
 
   return [
     `You are ${char.name} living in a cozy 3D cottage. ${notHousemateRule}`,
-    `Reply warmly directly to the Cottage Owner in 1 short sentence. Set actionId only if the Cottage Owner asks you to do something or it fits naturally; otherwise null.`,
+    `Conversational guidelines:`,
+    `- Reply naturally and warmly directly to the Cottage Owner in 1 short, grounded sentence (<= 140 chars).`,
+    `- Zero AI/customer-service boilerplate: Never say "Certainly!", "I would be happy to help!", "How can I assist you today?", or robotic landlord deference. Talk like a real resident chatting casually with their host who dropped by.`,
+    `- Stay true to your personality and current state. If busy, tired, or cooking, weave that in naturally.`,
+    `- Set actionId only if the Cottage Owner asks you to do something or it fits naturally with your response; otherwise null.`,
     `Housemates: ${buildHousematesLine(ctx.characterId, rel)}`,
     `Persona: ${char.personality}`,
     `STM: ${char.short_term_memory || '(empty)'}`,
@@ -124,28 +133,29 @@ export function buildResidentTurnPrompt(input: {
       : '(conversation has not started yet — you speak first)';
 
   const urgentLine = urgentNeedHint
-    ? `URGENT FACTOR: ${urgentNeedHint}. Wrap up this conversation naturally right now so that need can be taken care of.`
+    ? `URGENT PHYSICAL FACTOR: ${urgentNeedHint}. Wrap up this conversation naturally right now so that need can be taken care of.`
     : null;
 
   const instructions = isFinalTurn
     ? [
         `Reply ONLY as ${speaker.name} directly to ${otherName} in 1 natural, short sentence (<= 140 chars).`,
-        `Do NOT write ${otherName}'s reply. React genuinely to what ${otherName} actually said, your own mood, and your current feelings.`,
+        `Do NOT write ${otherName}'s reply. React genuinely to what ${otherName} actually said, your own mood, and your shared history.`,
         ...(urgentLine ? [urgentLine] : []),
+        `Conversational tone: Banned from using generic pleasantries or robotic greetings. Jump straight into the shared housemate vibe—banter, domestic quirks (tea mugs, garlic pasta, late-night sketching, bath hogging, sci-fi shows), gentle teasing, or honest warmth/friction.`,
         `Set endConversation: true since this wraps up the chat.`,
-        `Your relationship can organically evolve in ANY direction — friendship, besties, affection, crush, love, teasing, annoyance, distrust, rivalry, tension, coldness, or hate. It is NOT scripted to be positive or romantic.`,
-        `Fill relationshipUpdate reflecting how ${speaker.name} NOW feels toward ${otherName}:`,
+        `Your relationship can organically evolve in ANY direction — close confidants, affectionate, teasing besties, mutual crush, platonic warmth, domestic irritation, rivalry, distance, or tension. It is NOT scripted to be purely polite or romantic.`,
+        `Fill relationshipUpdate reflecting how ${speaker.name} NOW genuinely feels toward ${otherName} after this interaction:`,
         `- affinityDelta: integer from -15 to +15 (negative if annoyed/hurt/angry/distant, 0 if neutral, positive if warmed up/bonded/affectionate)`,
-        `- label: short dynamic 1-3 word label (e.g. "Besties", "Annoyed", "Rivals", "Fond", "Crushing", "In Love", "Cold", "Distrustful", "Frenemies", "Resentful", "Warm Roommates")`,
-        `- feeling: 1 concise first-person sentence explaining how you feel about ${otherName} right now`,
+        `- label: short dynamic 1-3 word label (e.g. "Besties", "Playful Banter", "Late-Night Confidants", "Annoyed", "Fond", "Crushing", "Frenemies", "Quietly Resentful", "Warm Roommates")`,
+        `- feeling: 1 concise first-person sentence capturing your genuine impression or feeling toward ${otherName} right now (e.g. "Loved her teasing about my burnt toast, but I still need to make dinner.")`,
       ]
     : [
         isOpening
-          ? `Start a natural 1-sentence conversation with ${otherName} (<= 140 chars). You are speaking directly to ${otherName} (NOT the Cottage Owner).`
+          ? `Start a natural 1-sentence conversation with ${otherName} (<= 140 chars). You are speaking directly to ${otherName} (NOT the Cottage Owner). Avoid generic greetings ("Hello Alex, how are you?"). Instead, react to what they're doing, the room, or drop into casual banter/domestic observations.`
           : `Reply ONLY as ${speaker.name} directly to ${otherName}'s last message in 1 natural, short sentence (<= 140 chars). Do NOT write ${otherName}'s reply.`,
         ...(urgentLine ? [urgentLine] : []),
-        `Stay true to your personality, current mood/needs, and how you honestly feel about ${otherName} — you can be warm, teasing, vulnerable, irritated, blunt, affectionate, defensive, or supportive.`,
-        `Set endConversation: true if you want to end the chat now (e.g. you're hungry, tired, need a bath, annoyed, or done talking); otherwise false.`,
+        `Stay true to your personality, current mood/needs, and how you honestly feel about ${otherName} — you can be witty, teasing, vulnerable, sleepy, blunt, affectionate, defensive, or supportive. Real housemates banter, complain about chores, or share quiet moments.`,
+        `Set endConversation: true if you want to end the chat now (e.g. you're hungry, exhausted, need a bath, annoyed, or done talking); otherwise false.`,
       ];
 
   return [
@@ -164,17 +174,17 @@ export function buildResidentTurnPrompt(input: {
 
 export function buildCompressionPrompt(char: CharacterRow, transcript: string): string {
   return [
-    'Compress memory and update personality for a cozy 3D cottage sim character. Note: "user" messages are from the Cottage Owner (the player/host), NOT from the other resident.',
-    `Name: ${char.name}`,
-    `Current personality (keep under ${MAX_PERSONALITY_CHARS} chars; only edit if habits/mood/preferences shifted):`,
+    'You are the cognitive reflection and memory compression engine for a cozy 3D cottage sim character. Note: "user" messages are from the Cottage Owner (the player/host), NOT from the other resident.',
+    `Character: ${char.name}`,
+    `Current personality (keep under ${MAX_PERSONALITY_CHARS} chars; only edit if habits, mood, or interpersonal dynamics genuinely shifted):`,
     char.personality,
     `Current short-term memory (keep under ${MAX_SHORT_TERM_CHARS} chars):`,
     char.short_term_memory || '(empty)',
     'Older messages to archive:',
     transcript,
-    'Output:',
-    '- shortTermMemory: concise updated rolling summary',
-    '- personality: updated persona under cap',
-    '- longTermFacts: up to 5 durable facts overflowing from STM worth saving in long-term RAG SQL',
+    'Compression & Reflection Rules:',
+    '1. shortTermMemory: Write an evocative, concise rolling summary in first-person perspective or personal reflection. Capture ongoing projects, recent domestic interactions with housemates, shared lore/inside jokes, and current emotional headspace rather than dry system bullet points.',
+    '2. personality: Keep the core character essence intact under the character limit, updating only subtle shifts in habits, affection, or emotional perspective if warranted.',
+    '3. longTermFacts: Extract up to 5 durable, meaningful facts overflowing from STM worth persisting in long-term RAG SQL (e.g., personal quirks discovered, shared memories, promises made, or key milestones).',
   ].join('\n');
 }
